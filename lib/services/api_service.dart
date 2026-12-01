@@ -3,9 +3,14 @@ import 'package:dio/dio.dart';
 import 'session_service.dart';
 
 class ApiService {
-  // No emulador Android, 10.0.2.2 aponta para o computador host.
-  // Em celular físico, substitua pelo IP local do computador.
-  static const String baseUrl = 'http://10.0.2.2:8000/api/v1/';
+  // Configure o servidor sem editar o código:
+  // flutter run --dart-define=API_BASE_URL=http://192.168.0.10:8000/api/v1/
+  // Emulador Android usa 10.0.2.2; celular físico precisa do IP/host acessível.
+  // Em produção, utilize HTTPS.
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8000/api/v1/',
+  );
 
   final SessionService session;
   late final Dio dio;

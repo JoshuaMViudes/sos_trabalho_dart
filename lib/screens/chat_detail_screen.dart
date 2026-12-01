@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 
@@ -26,15 +27,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   bool _sending = false;
 
   String? _error;
+  Timer? _pollTimer;
+  bool _polling = false;
 
   @override
   void initState() {
     super.initState();
     _init();
+    _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(incremental: true));
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -47,19 +52,25 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     await _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool incremental = false}) async {
+    if (_polling || !mounted) return;
+    _polling = true;
     try {
-      final r = await _api.get('mensagens/${widget.userId}');
+      final lastId = _messages.isEmpty ? 0 : (_messages.map((m) => int.tryParse('${m['id']}') ?? 0).reduce((a, b) => a > b ? a : b));
+      final r = await _api.get('mensagens/${widget.userId}', queryParameters: incremental && lastId > 0 ? {'depois_de': lastId} : null);
       final list = r['mensagens'];
 
       if (mounted) {
         setState(() {
-          _messages = list is List
-              ? list
-                    .whereType<Map>()
-                    .map((e) => Map<String, dynamic>.from(e))
-                    .toList()
-              : [];
+          final received = list is List
+              ? list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+              : <Map<String, dynamic>>[];
+          if (incremental) {
+            final known = _messages.map((m) => '${m['id']}').toSet();
+            _messages = [..._messages, ...received.where((m) => !known.contains('${m['id']}'))];
+          } else {
+            _messages = received;
+          }
 
           _loading = false;
           _error = null;
@@ -74,6 +85,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               : 'Falha de conexão';
         });
       }
+    } finally {
+      _polling = false;
     }
   }
 

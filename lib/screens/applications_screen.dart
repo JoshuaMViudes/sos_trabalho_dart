@@ -17,6 +17,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   String? _error;
+  final Set<int> _cancelling = <int>{};
 
   @override
   void initState() {
@@ -48,8 +49,23 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   }
 
   Future<void> _cancel(int id) async {
+    if (_cancelling.contains(id)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancelar candidatura?'),
+        content: const Text('Tem certeza de que deseja cancelar esta candidatura? Essa ação não poderá ser desfeita.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Voltar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmar cancelamento')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _cancelling.add(id));
     try {
       await _api.delete('candidaturas/$id');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Candidatura cancelada.')));
       await _load();
     } on DioException catch (e) {
       if (mounted) {
@@ -63,6 +79,8 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _cancelling.remove(id));
     }
   }
 
@@ -111,7 +129,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline),
                             tooltip: 'Cancelar candidatura',
-                            onPressed: id > 0 ? () => _cancel(id) : null,
+                            onPressed: id > 0 && !_cancelling.contains(id) ? () => _cancel(id) : null,
                           ),
                         );
                       },
