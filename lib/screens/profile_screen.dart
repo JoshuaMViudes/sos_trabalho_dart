@@ -1,9 +1,663 @@
-import 'package:flutter/material.dart'; import 'package:dio/dio.dart'; import '../services/api_service.dart'; import '../services/session_service.dart'; import '../theme.dart'; import 'notifications_screen.dart';
-class ProfileScreen extends StatefulWidget {const ProfileScreen({super.key});@override State<ProfileScreen> createState()=>_ProfileScreenState();}
-class _ProfileScreenState extends State<ProfileScreen>{final _session=SessionService();final _api=ApiService();Map<String,dynamic>? _user;bool _loading=true,_loggingOut=false;@override void initState(){super.initState();_loadUser();}
-Future<void> _loadUser()async{try{final r=await _api.me();final u=r['user'];if(u is Map){_user=Map<String,dynamic>.from(u);await _session.updateUser(_user!);}}catch(_){_user=await _session.getUser();}if(mounted)setState(()=>_loading=false);}
-Future<void> _edit()async{final u=_user??{};final name=TextEditingController(text:'${u['name']??''}'),cargo=TextEditingController(text:'${u['cargo']??''}'),bio=TextEditingController(text:'${u['biografia']??''}'),city=TextEditingController(text:'${u['cidade']??''}'),state=TextEditingController(text:'${u['estado']??''}'),sigla=TextEditingController(text:'${u['sigla']??''}');final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Editar perfil'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[for(final pair in <(String,TextEditingController)>[('Nome',name),('Cargo',cargo),('Biografia',bio),('Cidade',city),('Estado',state),('UF',sigla)])Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:pair.$2,decoration:InputDecoration(labelText:pair.$1)))])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Salvar'))]));if(ok!=true)return;try{final r=await _api.put('me',data:{'name':name.text.trim(),'cargo':cargo.text.trim(),'biografia':bio.text.trim(),'cidade':city.text.trim(),'estado':state.text.trim(),'sigla':sigla.text.trim()});final user=r['user'];if(user is Map){_user=Map<String,dynamic>.from(user);await _session.updateUser(_user!);}if(mounted){setState((){});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Perfil atualizado.')));}}on DioException catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.response?.data is Map?e.response!.data['message']?.toString()??'Erro ao atualizar':'Falha de conexão')));}}
-Future<void> _logout()async{if(_loggingOut)return;final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Sair da conta?'),content:const Text('Deseja realmente encerrar sua sessão neste dispositivo?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Sair'))]));if(confirmed!=true||!mounted)return;setState(()=>_loggingOut=true);try{try{await _api.logout();}catch(_){}await _session.clear();if(!mounted)return;Navigator.pushNamedAndRemoveUntil(context,'/',(_)=>false);}finally{if(mounted)setState(()=>_loggingOut=false);}}
-@override Widget build(BuildContext context){final name='${_user?['name']??'Usuário'}',email='${_user?['email']??''}',rating='${_user?['media_avaliacoes']??'0.0'}',reviews='${_user?['total_avaliacoes']??'0'}';return Scaffold(appBar:AppBar(title:const Text('Meu Perfil'),actions:[IconButton(onPressed:_loadUser,icon:const Icon(Icons.refresh))]),body:_loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(20),children:[Center(child:Column(children:[CircleAvatar(radius:44,backgroundColor:AppColors.primary,child:Text(name.isEmpty?'?':name[0].toUpperCase(),style:const TextStyle(color:Colors.white,fontSize:34))),const SizedBox(height:10),Text(name,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w800)),Text(email,style:const TextStyle(color:AppColors.muted)),Text('★ $rating • $reviews avaliações') ])),const SizedBox(height:24),_tile(Icons.person_outline,'Editar perfil',_edit),_tile(Icons.badge_outlined,'Documentos e verificação',()=>_notAvailable('Documentos e verificação')),_tile(Icons.notifications_outlined,'Notificações',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const NotificationsScreen()))),_tile(Icons.payment_outlined,'Métodos de pagamento',()=>_notAvailable('Métodos de pagamento')),_tile(Icons.help_outline,'Ajuda e suporte',()=>_notAvailable('Ajuda e suporte')),_tile(Icons.logout,_loggingOut?'Saindo...':'Sair',_logout,danger:true)]));}
-void _notAvailable(String feature){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$feature ainda não possui integração no backend.')));}
-Widget _tile(IconData icon,String title,VoidCallback onTap,{bool danger=false})=>Card(color:Colors.white,child:ListTile(leading:Icon(icon,color:danger?Colors.red:AppColors.primary),title:Text(title,style:TextStyle(color:danger?Colors.red:AppColors.navy,fontWeight:FontWeight.w600)),trailing:const Icon(Icons.chevron_right),onTap:onTap));}
+import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../services/api_service.dart';
+import '../services/session_service.dart';
+import '../theme.dart';
+import 'notifications_screen.dart';
+import 'support_screen.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _session = SessionService();
+  final _api = ApiService();
+  final _picker = ImagePicker();
+
+  Map<String, dynamic>? _user;
+
+  bool _loading = true;
+  bool _loggingOut = false;
+  bool _uploadingPhoto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    try {
+      final r = await _api.me();
+      final u = r['user'];
+
+      if (u is Map) {
+        _user = Map<String, dynamic>.from(u);
+        await _session.updateUser(_user!);
+      }
+    } catch (_) {
+      try {
+        _user = await _session.getUser();
+      } catch (_) {
+        _user = null;
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _changePhoto() async {
+    if (_uploadingPhoto || _loading) return;
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Text(
+                'Alterar foto de perfil',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Tirar uma foto'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Escolher da galeria'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: const Text('Cancelar'),
+              onTap: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        imageQuality: 70,
+        maxWidth: 1000,
+        maxHeight: 1000,
+      );
+
+      if (picked == null || !mounted) return;
+
+      await _uploadPhoto(picked);
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível selecionar a imagem.')),
+      );
+    }
+  }
+
+  Future<void> _uploadPhoto(XFile image) async {
+    if (_uploadingPhoto) return;
+
+    setState(() => _uploadingPhoto = true);
+
+    try {
+      final currentUser = _user ?? {};
+
+      final formData = FormData.fromMap({
+        '_method': 'PUT',
+        'name': '${currentUser['name'] ?? 'Usuário'}',
+        'cargo': '${currentUser['cargo'] ?? ''}',
+        'biografia': '${currentUser['biografia'] ?? ''}',
+        'cidade': '${currentUser['cidade'] ?? ''}',
+        'estado': '${currentUser['estado'] ?? ''}',
+        'sigla': '${currentUser['sigla'] ?? ''}',
+        'foto': await MultipartFile.fromFile(image.path, filename: image.name),
+      });
+
+      final response = await _api.dio.post(
+        'me',
+        data: formData,
+        options: Options(contentType: Headers.multipartFormDataContentType),
+      );
+
+      final data = response.data;
+      final updatedUser = data is Map ? data['user'] : null;
+
+      if (updatedUser is! Map) {
+        throw Exception('Resposta inválida do servidor.');
+      }
+
+      _user = Map<String, dynamic>.from(updatedUser);
+
+      await _session.updateUser(_user!);
+
+      if (!mounted) return;
+
+      setState(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto de perfil atualizada com sucesso!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } on DioException catch (e) {
+      if (!mounted) return;
+
+      final data = e.response?.data;
+      String message = 'Não foi possível enviar a foto.';
+
+      if (data is Map) {
+        if (data['errors'] is Map && (data['errors'] as Map).isNotEmpty) {
+          final errors = data['errors'] as Map;
+          final firstError = errors.values.first;
+
+          if (firstError is List && firstError.isNotEmpty) {
+            message = firstError.first.toString();
+          }
+        } else if (data['message'] != null) {
+          message = data['message'].toString();
+        }
+      } else if (e.response == null) {
+        message = 'Falha de conexão com o servidor.';
+      }
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Erro ao atualizar a foto de perfil.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _uploadingPhoto = false);
+      }
+    }
+  }
+
+  Future<void> _edit() async {
+    final u = _user ?? {};
+
+    final name = TextEditingController(text: '${u['name'] ?? ''}');
+    final cargo = TextEditingController(text: '${u['cargo'] ?? ''}');
+    final bio = TextEditingController(text: '${u['biografia'] ?? ''}');
+    final city = TextEditingController(text: '${u['cidade'] ?? ''}');
+    final state = TextEditingController(text: '${u['estado'] ?? ''}');
+    final sigla = TextEditingController(text: '${u['sigla'] ?? ''}');
+
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Editar perfil'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final pair in <(String, TextEditingController)>[
+                  ('Nome', name),
+                  ('Cargo / Profissão', cargo),
+                  ('Biografia', bio),
+                  ('Cidade', city),
+                  ('Estado', state),
+                  ('UF', sigla),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TextField(
+                      controller: pair.$2,
+                      maxLines: pair.$1 == 'Biografia' ? 4 : 1,
+                      decoration: InputDecoration(
+                        labelText: pair.$1,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Salvar'),
+            ),
+          ],
+        ),
+      );
+
+      if (ok != true || !mounted) return;
+
+      try {
+        final r = await _api.put(
+          'me',
+          data: {
+            'name': name.text.trim(),
+            'cargo': cargo.text.trim(),
+            'biografia': bio.text.trim(),
+            'cidade': city.text.trim(),
+            'estado': state.text.trim(),
+            'sigla': sigla.text.trim(),
+          },
+        );
+
+        final user = r['user'];
+
+        if (user is Map) {
+          _user = Map<String, dynamic>.from(user);
+          await _session.updateUser(_user!);
+        } else {
+          await _loadUser();
+        }
+
+        if (!mounted) return;
+
+        setState(() {});
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Perfil atualizado com sucesso!')),
+        );
+      } on DioException catch (e) {
+        if (!mounted) return;
+
+        final data = e.response?.data;
+        final message = data is Map ? data['message']?.toString() : null;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              message ??
+                  (e.response != null
+                      ? 'Erro ao atualizar o perfil.'
+                      : 'Falha de conexão. Verifique sua internet.'),
+            ),
+          ),
+        );
+      } catch (_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível atualizar o perfil.')),
+        );
+      }
+    } finally {
+      name.dispose();
+      cargo.dispose();
+      bio.dispose();
+      city.dispose();
+      state.dispose();
+      sigla.dispose();
+    }
+  }
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sair da conta?'),
+        content: const Text(
+          'Deseja realmente encerrar sua sessão neste dispositivo?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sair'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _loggingOut = true);
+
+    try {
+      try {
+        await _api.logout();
+      } catch (_) {
+        // A sessão local também será encerrada.
+      }
+
+      await _session.clear();
+
+      if (!mounted) return;
+
+      Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+    } finally {
+      if (mounted) {
+        setState(() => _loggingOut = false);
+      }
+    }
+  }
+
+  Widget _avatar(String photo, String name) {
+    return Stack(
+      children: [
+        CircleAvatar(
+          radius: 50,
+          backgroundColor: AppColors.primary,
+          child: ClipOval(
+            child: photo.isNotEmpty
+                ? Image.network(
+                    photo,
+                    width: 100,
+                    height: 100,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        _avatarFallback(name),
+                  )
+                : _avatarFallback(name),
+          ),
+        ),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: const Icon(Icons.camera_alt, color: Colors.white, size: 18),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _avatarFallback(String name) {
+    return Container(
+      width: 100,
+      height: 100,
+      alignment: Alignment.center,
+      color: AppColors.primary,
+      child: Text(
+        name.isEmpty ? '?' : name[0].toUpperCase(),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 36,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _infoCard({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: AppColors.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    value,
+                    style: const TextStyle(color: AppColors.muted, height: 1.5),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tile(
+    IconData icon,
+    String title,
+    VoidCallback onTap, {
+    bool danger = false,
+  }) {
+    return Card(
+      color: Colors.white,
+      child: ListTile(
+        leading: Icon(icon, color: danger ? Colors.red : AppColors.primary),
+        title: Text(
+          title,
+          style: TextStyle(
+            color: danger ? Colors.red : AppColors.navy,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _user ?? {};
+
+    final name = '${user['name'] ?? 'Usuário'}';
+    final email = '${user['email'] ?? ''}';
+    final cargo = '${user['cargo'] ?? ''}';
+    final bio = '${user['biografia'] ?? ''}';
+    final city = '${user['cidade'] ?? ''}';
+    final state = '${user['estado'] ?? ''}';
+    final sigla = '${user['sigla'] ?? ''}';
+    final photo = '${user['foto_url'] ?? ''}';
+    final type = '${user['tipo'] ?? ''}';
+
+    final rating = '${user['media_avaliacoes'] ?? '0.0'}';
+    final reviews = '${user['total_avaliacoes'] ?? '0'}';
+
+    final location = [
+      city,
+      state,
+      sigla,
+    ].where((v) => v.trim().isNotEmpty).toSet().join(' - ');
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Meu Perfil'),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _loadUser,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Atualizar perfil',
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Center(
+                  child: Column(
+                    children: [
+                      GestureDetector(
+                        onTap: _uploadingPhoto ? null : _changePhoto,
+                        child: _avatar(photo, name),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _uploadingPhoto
+                            ? 'Enviando foto...'
+                            : 'Toque na foto para alterar',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      if (_uploadingPhoto) ...[
+                        const SizedBox(height: 8),
+                        const SizedBox(
+                          width: 120,
+                          child: LinearProgressIndicator(),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Text(
+                        name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      if (cargo.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          cargo,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                      if (type.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          type,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.star, color: Colors.amber, size: 20),
+                          const SizedBox(width: 5),
+                          Text(
+                            '$rating ($reviews avaliações)',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'Sobre mim',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _infoCard(
+                  icon: Icons.person_outline,
+                  title: 'Biografia',
+                  value: bio.isNotEmpty
+                      ? bio
+                      : 'Você ainda não adicionou uma biografia.',
+                ),
+                _infoCard(
+                  icon: Icons.work_outline,
+                  title: 'Profissão / Cargo',
+                  value: cargo.isNotEmpty ? cargo : 'Não informado.',
+                ),
+                _infoCard(
+                  icon: Icons.location_on_outlined,
+                  title: 'Localização',
+                  value: location.isNotEmpty
+                      ? location
+                      : 'Localização não informada.',
+                ),
+                _infoCard(
+                  icon: Icons.email_outlined,
+                  title: 'E-mail',
+                  value: email.isNotEmpty ? email : 'Não informado.',
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Minha conta',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _tile(Icons.person_outline, 'Editar perfil', _edit),
+                _tile(
+                  Icons.notifications_outlined,
+                  'Notificações',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationsScreen(),
+                    ),
+                  ),
+                ),
+                _tile(
+                  Icons.help_outline,
+                  'Ajuda e suporte',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SupportScreen()),
+                  ),
+                ),
+                _tile(
+                  Icons.logout,
+                  _loggingOut ? 'Saindo...' : 'Sair',
+                  _logout,
+                  danger: true,
+                ),
+              ],
+            ),
+    );
+  }
+}

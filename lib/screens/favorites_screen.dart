@@ -59,9 +59,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       if (!mounted) return;
       final data = e.response?.data;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(data is Map
-            ? data['message']?.toString() ?? 'Não foi possível remover.'
-            : 'Falha de conexão.')),
+        SnackBar(
+          content: Text(
+            data is Map
+                ? data['message']?.toString() ?? 'Não foi possível remover.'
+                : 'Falha de conexão.',
+          ),
+        ),
       );
     }
   }
@@ -73,41 +77,60 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(_error!, textAlign: TextAlign.center),
-                  TextButton(onPressed: _load, child: const Text('Tentar novamente')),
-                ]))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: _jobs.isEmpty
-                      ? ListView(children: const [
-                          SizedBox(height: 120),
-                          Center(child: Text('Você ainda não salvou nenhuma vaga.')),
-                        ])
-                      : ListView.separated(
-                          itemCount: _jobs.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final job = _jobs[index];
-                            return ListTile(
-                              leading: const Icon(Icons.work_outline, color: AppColors.primary),
-                              title: Text(job.title),
-                              subtitle: Text('${job.company} • ${job.location}'),
-                              onTap: () async {
-                                await Navigator.push(context, MaterialPageRoute(
-                                  builder: (_) => JobDetailScreen(job: job),
-                                ));
-                                _load();
-                              },
-                              trailing: IconButton(
-                                tooltip: 'Remover dos favoritos',
-                                icon: const Icon(Icons.favorite, color: Colors.red),
-                                onPressed: () => _remove(job),
+                  TextButton(
+                    onPressed: _load,
+                    child: const Text('Tentar novamente'),
+                  ),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: _jobs.isEmpty
+                  ? ListView(
+                      children: const [
+                        SizedBox(height: 120),
+                        Center(
+                          child: Text('Você ainda não salvou nenhuma vaga.'),
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      itemCount: _jobs.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final job = _jobs[index];
+                        return ListTile(
+                          leading: const Icon(
+                            Icons.work_outline,
+                            color: AppColors.primary,
+                          ),
+                          title: Text(job.title),
+                          subtitle: Text('${job.company} • ${job.location}'),
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => JobDetailScreen(job: job),
                               ),
                             );
+                            _load();
                           },
-                        ),
-                ),
+                          trailing: IconButton(
+                            tooltip: 'Remover dos favoritos',
+                            icon: const Icon(Icons.favorite, color: Colors.red),
+                            onPressed: () => _remove(job),
+                          ),
+                        );
+                      },
+                    ),
+            ),
     );
   }
 }
