@@ -1,56 +1,7 @@
-import 'package:flutter/material.dart';
-import '../theme.dart';
-
-class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      (
-        'Nova vaga perto de você',
-        'Ajudante de mudança • R\$150',
-        Icons.work_outline,
-        '10 min',
-      ),
-      (
-        'Candidatura aprovada!',
-        'Mercado Central aceitou você',
-        Icons.check_circle_outline,
-        '1 h',
-      ),
-      (
-        'Nova mensagem',
-        'João enviou uma mensagem',
-        Icons.chat_bubble_outline,
-        '2 h',
-      ),
-      ('Lembrete', 'Seu turno começa amanhã às 8h', Icons.alarm, 'ontem'),
-    ];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notificações')),
-      body: ListView.separated(
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
-        itemBuilder: (_, i) {
-          final it = items[i];
-          return ListTile(
-            leading: CircleAvatar(
-              backgroundColor: AppColors.primary.withOpacity(.15),
-              child: Icon(it.$3, color: AppColors.primary),
-            ),
-            title: Text(
-              it.$1,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(it.$2),
-            trailing: Text(
-              it.$4,
-              style: const TextStyle(fontSize: 11, color: AppColors.muted),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
+import 'package:flutter/material.dart'; import 'package:dio/dio.dart'; import '../theme.dart'; import '../services/api_service.dart';
+class NotificationsScreen extends StatefulWidget {const NotificationsScreen({super.key});@override State<NotificationsScreen> createState()=>_NotificationsScreenState();}
+class _NotificationsScreenState extends State<NotificationsScreen>{final _api=ApiService();List<Map<String,dynamic>> _items=[];bool _loading=true;String? _error;@override void initState(){super.initState();_load();}
+Future<void> _load()async{try{final data=await _api.getList('notificacoes');if(mounted)setState(() { _items=data; _loading=false; _error=null; });}on DioException catch(e){if(mounted)setState(() { _loading=false; _error=e.response?.data is Map?e.response!.data['message']?.toString():'Falha de conexão'; });}}
+Future<void> _read(int id)async{try{await _api.post('notificacoes/$id/lida');await _load();}catch(_) {}}
+Future<void> _readAll()async{try{await _api.post('notificacoes/marcar-todas-lidas');await _load();}catch(_) {}}
+@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Notificações'),actions:[TextButton(onPressed:_readAll,child:const Text('Marcar todas lidas'))]),body:_loading?const Center(child:CircularProgressIndicator()):_error!=null?Center(child:Text(_error!)):RefreshIndicator(onRefresh:_load,child:_items.isEmpty?ListView(children:[const SizedBox(height:120),const Center(child:Text('Nenhuma notificação.'))]):ListView.separated(itemCount:_items.length,separatorBuilder:(_,i)=>const Divider(height:1),itemBuilder:(context,i){final n=_items[i];final id=int.tryParse('${n['id']}')??0;return ListTile(leading:CircleAvatar(backgroundColor:AppColors.primary.withValues(alpha:.15),child:const Icon(Icons.notifications,color:AppColors.primary)),title:Text('${n['mensagem']??'Notificação'}',style:TextStyle(fontWeight:n['lida']==true?FontWeight.normal:FontWeight.bold)),subtitle:Text('${n['criada_em']??''}'),onTap:()=>_read(id));})));}

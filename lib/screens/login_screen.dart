@@ -1,4 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../services/api_service.dart';
+import '../services/session_service.dart';
 import '../theme.dart';
 import '../utils/validators.dart';
 import 'forgot_password_screen.dart';
@@ -14,6 +17,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _api = ApiService();
+  final _session = SessionService();
+
   bool _loading = false;
   bool _obscure = true;
 
@@ -24,23 +30,81 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  String _errorMessage(DioException error) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final message = data['message'];
+      if (message is String && message.isNotEmpty) return message;
+
+      final errors = data['errors'];
+      if (errors is Map) {
+        for (final value in errors.values) {
+          if (value is List && value.isNotEmpty) {
+            return value.first.toString();
+          }
+        }
+      }
+    }
+
+    if (error.response == null) {
+      return 'Não foi possível conectar ao servidor. Confira se o Laravel está aberto.';
+    }
+
+    return 'Não foi possível entrar. Tente novamente.';
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _loading = true);
-    await Future.delayed(const Duration(seconds: 2));
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+    try {
+      final data = await _api.login(
+        email: _emailCtrl.text,
+        password: _passCtrl.text,
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Bem-vindo!'),
-        backgroundColor: Colors.green,
-      ),
-    );
-    Navigator.pushReplacementNamed(context, '/main');
+      final token = data['token'];
+      final user = data['user'];
+
+      if (token is! String || user is! Map) {
+        throw Exception('Resposta inválida recebida do servidor.');
+      }
+
+      await _session.save(
+        token: token,
+        user: Map<String, dynamic>.from(user),
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Bem-vindo, ${user['name'] ?? 'usuário'}!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pushReplacementNamed(context, '/main');
+    } on DioException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_errorMessage(error)),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erro ao processar o login: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -70,7 +134,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(color: AppColors.muted),
                 ),
                 const SizedBox(height: 24),
-
                 TextFormField(
                   controller: _emailCtrl,
                   keyboardType: TextInputType.emailAddress,
@@ -87,7 +150,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 TextFormField(
                   controller: _passCtrl,
                   obscureText: _obscure,
@@ -110,7 +172,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
@@ -124,7 +185,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 SizedBox(
                   height: 50,
                   child: FilledButton(
@@ -145,7 +205,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-
                 Row(
                   children: const [
                     Expanded(child: Divider()),
@@ -154,7 +213,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-
                 OutlinedButton.icon(
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -169,7 +227,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   label: const Text('Continuar com Google'),
                 ),
                 const SizedBox(height: 20),
-
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

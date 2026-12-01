@@ -1,5 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+
+import 'services/api_service.dart';
+import 'services/session_service.dart';
 import 'theme.dart';
+
 import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/signup_screen.dart';
@@ -7,11 +12,16 @@ import 'screens/home_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/applications_screen.dart';
 import 'screens/chat_list_screen.dart';
-import 'screens/notifications_screen.dart';
 import 'screens/profile_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  debugPrint('SOS: main iniciou');
+
   runApp(const SosTrabalhoApp());
+
+  debugPrint('SOS: runApp executado');
 }
 
 class SosTrabalhoApp extends StatelessWidget {
@@ -23,9 +33,8 @@ class SosTrabalhoApp extends StatelessWidget {
       title: 'SOS Trabalho',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
-      initialRoute: '/',
+      home: const AuthGate(),
       routes: {
-        '/': (_) => const SplashScreen(),
         '/login': (_) => const LoginScreen(),
         '/signup': (_) => const SignupScreen(),
         '/main': (_) => const MainScaffold(),
@@ -34,7 +43,90 @@ class SosTrabalhoApp extends StatelessWidget {
   }
 }
 
-/// Scaffold principal com navegação entre as abas (Home, Buscar, Candidaturas, Chat, Perfil)
+/// Verifica a sessão salva ao abrir o aplicativo.
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  late final Future<bool> _sessionFuture = _restoreSession();
+
+  Future<bool> _restoreSession() async {
+    debugPrint('SOS: verificando sessão');
+
+    final session = SessionService();
+
+    try {
+      final token = await session.getToken();
+
+      debugPrint('SOS: consulta do token concluída');
+
+      if (token == null || token.isEmpty) {
+        debugPrint('SOS: nenhum token encontrado');
+        return false;
+      }
+
+      debugPrint('SOS: consultando usuário no Laravel');
+
+      final response = await ApiService(session: session).me();
+
+      debugPrint('SOS: resposta do Laravel recebida');
+
+      final user = response['user'];
+
+      if (user is! Map) {
+        debugPrint('SOS: usuário inválido');
+        await session.clear();
+        return false;
+      }
+
+      await session.updateUser(Map<String, dynamic>.from(user));
+
+      debugPrint('SOS: sessão restaurada com sucesso');
+
+      return true;
+    } on DioException catch (error) {
+      debugPrint('SOS: erro Dio: ${error.message}');
+      debugPrint('SOS: status HTTP: ${error.response?.statusCode}');
+
+      if (error.response?.statusCode == 401 ||
+          error.response?.statusCode == 403) {
+        await session.clear();
+        debugPrint('SOS: sessão inválida, credenciais apagadas');
+      }
+
+      return false;
+    } catch (error) {
+      debugPrint('SOS: erro inesperado: $error');
+      return false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _sessionFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        debugPrint('SOS: verificação finalizada');
+
+        return snapshot.data == true
+            ? const MainScaffold()
+            : const SplashScreen();
+      },
+    );
+  }
+}
+
+/// Scaffold principal com navegação entre as abas.
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key});
 
@@ -53,14 +145,6 @@ class _MainScaffoldState extends State<MainScaffold> {
     ProfileScreen(),
   ];
 
-  final _titles = const [
-    'Início',
-    'Buscar',
-    'Candidaturas',
-    'Mensagens',
-    'Perfil',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
@@ -71,7 +155,9 @@ class _MainScaffoldState extends State<MainScaffold> {
           if (isDesktop)
             NavigationRail(
               selectedIndex: _index,
-              onDestinationSelected: (i) => setState(() => _index = i),
+              onDestinationSelected: (i) {
+                setState(() => _index = i);
+              },
               labelType: NavigationRailLabelType.all,
               destinations: const [
                 NavigationRailDestination(
@@ -109,7 +195,9 @@ class _MainScaffoldState extends State<MainScaffold> {
           ? null
           : NavigationBar(
               selectedIndex: _index,
-              onDestinationSelected: (i) => setState(() => _index = i),
+              onDestinationSelected: (i) {
+                setState(() => _index = i);
+              },
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),
@@ -121,7 +209,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.assignment_outlined),
-                  label: 'Vagas',
+                  label: 'Candidaturas',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.chat_bubble_outline),

@@ -1,67 +1,122 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
-import '../models.dart';
+import 'package:dio/dio.dart';
 
-class ApplicationsScreen extends StatelessWidget {
+import '../services/api_service.dart';
+import '../theme.dart';
+
+class ApplicationsScreen extends StatefulWidget {
   const ApplicationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Minhas Candidaturas'),
-          bottom: const TabBar(
-            labelColor: AppColors.primary,
-            tabs: [
-              Tab(text: 'Em Análise'),
-              Tab(text: 'Aprovadas'),
-              Tab(text: 'Recusadas'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            _list(
-              ['Ajudante de mudança', 'Diarista'],
-              'Aguardando resposta',
-              Colors.orange,
-            ),
-            _list(
-              ['Atendente de loja'],
-              'Aprovado! Compareça amanhã',
-              Colors.green,
-            ),
-            _list(['Auxiliar admin'], 'Vaga preenchida', Colors.red),
-          ],
-        ),
-      ),
-    );
+  State<ApplicationsScreen> createState() => _ApplicationsScreenState();
+}
+
+class _ApplicationsScreenState extends State<ApplicationsScreen> {
+  final _api = ApiService();
+
+  List<Map<String, dynamic>> _items = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  Widget _list(List<String> titles, String status, Color color) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: titles
-          .map(
-            (t) => Card(
-              color: Colors.white,
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: color.withOpacity(.2),
-                  child: Icon(Icons.work, color: color),
-                ),
-                title: Text(
-                  t,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(status),
-                trailing: const Icon(Icons.chevron_right),
-              ),
+  Future<void> _load() async {
+    try {
+      final data = await _api.getList('candidaturas');
+
+      if (mounted) {
+        setState(() {
+          _items = data;
+          _loading = false;
+          _error = null;
+        });
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e.response?.data is Map
+              ? e.response!.data['message']?.toString()
+              : 'Falha de conexão';
+        });
+      }
+    }
+  }
+
+  Future<void> _cancel(int id) async {
+    try {
+      await _api.delete('candidaturas/$id');
+      await _load();
+    } on DioException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.response?.data is Map
+                  ? e.response!.data['message']?.toString() ?? 'Erro'
+                  : 'Falha ao cancelar',
             ),
-          )
-          .toList(),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Minhas Candidaturas')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(child: Text(_error!))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: _items.isEmpty
+                  ? ListView(
+                      children: const [
+                        SizedBox(height: 120),
+                        Center(
+                          child: Text(
+                            'Você ainda não se candidatou a nenhuma vaga.',
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      itemCount: _items.length,
+                      separatorBuilder: (_, i) => const Divider(),
+                      itemBuilder: (context, i) {
+                        final c = _items[i];
+                        final v = c['vaga'] is Map ? c['vaga'] as Map : {};
+
+                        final status = '${c['status'] ?? 'pendente'}';
+                        final id = int.tryParse('${c['id']}') ?? 0;
+
+                        return ListTile(
+                          leading: const Icon(
+                            Icons.work_outline,
+                            color: AppColors.primary,
+                          ),
+                          title: Text('${v['titulo'] ?? 'Vaga'}'),
+                          subtitle: Text(
+                            'Status: $status\n'
+                            '${v['localizacao'] ?? ''}',
+                          ),
+                          isThreeLine: true,
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: 'Cancelar candidatura',
+                            onPressed: id > 0 ? () => _cancel(id) : null,
+                          ),
+                        );
+                      },
+                    ),
+            ),
     );
   }
 }

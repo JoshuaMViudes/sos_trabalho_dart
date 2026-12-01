@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:dio/dio.dart';
+import '../services/api_service.dart';
+import '../services/session_service.dart';
 import '../theme.dart';
 
 // 🛠️ Máscara Nativa (Sem precisar de pacotes externos)
@@ -57,6 +60,9 @@ class _SignupScreenState extends State<SignupScreen> {
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _confirmPassCtrl = TextEditingController();
+  final _api = ApiService();
+  final _session = SessionService();
 
   // Instâncias das máscaras nativas
   final _cpfMask = CustomMaskFormatter(mask: '###.###.###-##');
@@ -70,6 +76,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _passCtrl.dispose();
+    _confirmPassCtrl.dispose();
     super.dispose();
   }
 
@@ -102,9 +109,36 @@ class _SignupScreenState extends State<SignupScreen> {
 
   String? _valPhone(String? v) {
     if (v == null || v.isEmpty) return 'Telefone é obrigatório';
-    if (v.replaceAll(RegExp(r'\D'), '').length < 10)
+    if (v.replaceAll(RegExp(r'\D'), '').length < 10) {
       return 'Telefone incompleto';
+    }
     return null;
+  }
+
+  String? _valConfirmPass(String? value) {
+    if (value == null || value.isEmpty) return 'Confirme sua senha';
+    if (value != _passCtrl.text) return 'As senhas não coincidem';
+    return null;
+  }
+
+  String _errorMessage(DioException error) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final message = data['message'];
+      if (message is String && message.isNotEmpty) return message;
+      final errors = data['errors'];
+      if (errors is Map) {
+        for (final value in errors.values) {
+          if (value is List && value.isNotEmpty) {
+            return value.first.toString();
+          }
+        }
+      }
+    }
+    if (error.response == null) {
+      return 'Não foi possível conectar ao servidor. Confira se o Laravel está aberto.';
+    }
+    return 'Não foi possível realizar o cadastro. Confira os dados.';
   }
 
   Future<void> _submit() async {
@@ -120,18 +154,57 @@ class _SignupScreenState extends State<SignupScreen> {
     }
 
     setState(() => _loading = true);
-    await Future.delayed(const Duration(seconds: 2));
+    try {
+      final isWorker = _type == 'Trabalhador';
+      final response = await _api.register(
+        tipo: isWorker ? 'pessoa' : 'empresa',
+        name: _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        password: _passCtrl.text,
+        passwordConfirmation: _confirmPassCtrl.text,
+        cpf: isWorker ? _docCtrl.text.replaceAll(RegExp(r'\D'), '') : null,
+        cnpj: isWorker ? null : _docCtrl.text.replaceAll(RegExp(r'\D'), ''),
+        telefone: _phoneCtrl.text.replaceAll(RegExp(r'\D'), ''),
+      );
 
-    if (!mounted) return;
-    setState(() => _loading = false);
+      final token = response['token'];
+      final user = response['user'];
+      if (token is! String || user is! Map) {
+        throw Exception('Resposta inválida recebida do servidor.');
+      }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Cadastro realizado com sucesso!'),
-        backgroundColor: Colors.green,
-      ),
-    );
-    Navigator.pushReplacementNamed(context, '/main');
+      await _session.save(
+        token: token,
+        user: Map<String, dynamic>.from(user),
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Conta criada. Bem-vindo, ${user['name'] ?? 'usuário'}!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (_) => false);
+    } on DioException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_errorMessage(error)),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erro ao processar cadastro: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -275,6 +348,24 @@ class _SignupScreenState extends State<SignupScreen> {
                       onPressed: () =>
                           setState(() => _obscurePassword = !_obscurePassword),
                     ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Confirmação de senha exigida pela API Laravel.
+                TextFormField(
+                  controller: _confirmPassCtrl,
+                  obscureText: _obscurePassword,
+                  validator: _valConfirmPass,
+                  decoration: InputDecoration(
+                    hintText: 'Confirmar senha',
+                    prefixIcon: const Icon(Icons.lock_outline),
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(
