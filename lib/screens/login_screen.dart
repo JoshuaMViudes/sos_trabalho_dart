@@ -276,10 +276,25 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       },
       codeAutoRetrievalTimeout: (verificationId) {
-        // O código manual continua válido; o callback codeSent já abriu o campo.
+        // Se nenhum código/manual completion chegar, encerra o fluxo em vez
+        // de deixar a tela presa no indicador de carregamento.
+        if (!completer.isCompleted) {
+          completer.completeError(
+            FirebaseAuthException(
+              code: 'sms-timeout',
+              message: 'O tempo de verificação expirou. Solicite um novo código.',
+            ),
+          );
+        }
       },
     );
-    return completer.future;
+    return completer.future.timeout(
+      const Duration(seconds: 75),
+      onTimeout: () => throw FirebaseAuthException(
+        code: 'sms-timeout',
+        message: 'A verificação demorou demais. Tente novamente.',
+      ),
+    );
   }
 
   @override
