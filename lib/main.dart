@@ -1,3 +1,6 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -14,10 +17,20 @@ import 'screens/applications_screen.dart';
 import 'screens/chat_list_screen.dart';
 import 'screens/profile_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   debugPrint('SOS: main iniciou');
+
+  final firebaseOptions = DefaultFirebaseOptions.currentPlatform;
+
+  debugPrint('FIREBASE PROJECT: ${firebaseOptions.projectId}');
+  debugPrint('FIREBASE APP: ${firebaseOptions.appId}');
+  debugPrint('FIREBASE API KEY LENGTH: ${firebaseOptions.apiKey.length}');
+
+  await Firebase.initializeApp(options: firebaseOptions);
+
+  debugPrint('SOS: Firebase inicializado');
 
   runApp(const SosTrabalhoApp());
 

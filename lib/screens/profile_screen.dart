@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,6 +8,10 @@ import '../services/session_service.dart';
 import '../theme.dart';
 import 'notifications_screen.dart';
 import 'support_screen.dart';
+import 'my_jobs_screen.dart';
+import 'companies_screen.dart';
+import 'institutional_pages_screen.dart';
+import 'admin_center_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -347,6 +352,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
 
       await _session.clear();
+      try { await FirebaseAuth.instance.signOut(); } catch (_) {}
 
       if (!mounted) return;
 
@@ -632,6 +638,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 10),
                 _tile(Icons.person_outline, 'Editar perfil', _edit),
+                if (user['is_admin'] == true ||
+                    ['admin', 'superadmin'].contains(user['role']))
+                  _tile(
+                    Icons.admin_panel_settings_outlined,
+                    'Painel administrativo',
+                    () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AdminCenterScreen(),
+                      ),
+                    ),
+                  ),
+                _tile(
+                  Icons.work_outline,
+                  'Minhas vagas',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyJobsScreen()),
+                  ),
+                ),
                 _tile(
                   Icons.notifications_outlined,
                   'Notificações',
@@ -639,6 +665,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     context,
                     MaterialPageRoute(
                       builder: (_) => const NotificationsScreen(),
+                    ),
+                  ),
+                ),
+                _tile(
+                  Icons.business_outlined,
+                  'Empresas',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CompaniesScreen()),
+                  ),
+                ),
+                _tile(
+                  Icons.info_outline,
+                  'Sobre, termos e privacidade',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const InstitutionalPagesScreen(),
                     ),
                   ),
                 ),

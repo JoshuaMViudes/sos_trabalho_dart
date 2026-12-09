@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "133640508031",
+    "project_id": "sos-trabalho-senac",
+    "storage_bucket": "sos-trabalho-senac.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:133640508031:android:c4174168e2c69734a8e54a",
+        "android_client_info": {
+          "package_name": "br.com.sostrabalho.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-9XosoSvZ5QlR2310zxsYgotwbqbAdVM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -16,7 +16,7 @@ class ApiService {
   late final Dio dio;
 
   ApiService({SessionService? session})
-      : session = session ?? SessionService() {
+    : session = session ?? SessionService() {
     dio = Dio(
       BaseOptions(
         baseUrl: baseUrl,
@@ -59,6 +59,23 @@ class ApiService {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  Future<Map<String, dynamic>> adminLogin({
+    required String email,
+    required String password,
+    required String code,
+  }) async {
+    final response = await dio.post(
+      'auth/admin-login',
+      data: {
+        'email': email.trim(),
+        'password': password,
+        'code': code.trim(),
+        'dispositivo': 'SOS Trabalho Admin Flutter',
+      },
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   Future<Map<String, dynamic>> register({
     required String tipo,
     required String name,
@@ -85,6 +102,32 @@ class ApiService {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  Future<Map<String, dynamic>> sendChatbotMessage({
+    required String message,
+    required String sessionId,
+  }) async {
+    final response = await dio.post('chatbot/message', data: {
+      'message': message,
+      'session_id': sessionId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> firebaseExchange({
+    required String idToken,
+    required String provider,
+    Map<String, String>? profile,
+  }) async {
+    final payload = <String, dynamic>{
+      'id_token': idToken,
+      'provider': provider,
+      'dispositivo': 'SOS Trabalho Android',
+    };
+    if (profile != null) payload['profile'] = profile;
+    final response = await dio.post('auth/firebase/exchange', data: payload);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   Future<Map<String, dynamic>> me() async {
     final response = await dio.get('me');
     return Map<String, dynamic>.from(response.data as Map);
@@ -94,37 +137,53 @@ class ApiService {
     await dio.post('auth/logout');
   }
 
-  Future<Map<String, dynamic>> get(String path,
-      {Map<String, dynamic>? queryParameters}) async {
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
     final response = await dio.get(path, queryParameters: queryParameters);
     return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<Map<String, dynamic>> post(String path, {Object? data}) async {
     final response = await dio.post(path, data: data);
-    return response.data is Map ? Map<String, dynamic>.from(response.data as Map) : <String, dynamic>{};
+    return response.data is Map
+        ? Map<String, dynamic>.from(response.data as Map)
+        : <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> put(String path, {Object? data}) async {
     final response = await dio.put(path, data: data);
-    return response.data is Map ? Map<String, dynamic>.from(response.data as Map) : <String, dynamic>{};
+    return response.data is Map
+        ? Map<String, dynamic>.from(response.data as Map)
+        : <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> patch(String path, {Object? data}) async {
     final response = await dio.patch(path, data: data);
-    return response.data is Map ? Map<String, dynamic>.from(response.data as Map) : <String, dynamic>{};
+    return response.data is Map
+        ? Map<String, dynamic>.from(response.data as Map)
+        : <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> delete(String path) async {
     final response = await dio.delete(path);
-    return response.data is Map ? Map<String, dynamic>.from(response.data as Map) : <String, dynamic>{};
+    return response.data is Map
+        ? Map<String, dynamic>.from(response.data as Map)
+        : <String, dynamic>{};
   }
 
-  Future<List<Map<String, dynamic>>> getList(String path, {Map<String, dynamic>? queryParameters, String key = 'data'}) async {
+  Future<List<Map<String, dynamic>>> getList(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    String key = 'data',
+  }) async {
     final response = await dio.get(path, queryParameters: queryParameters);
     final body = response.data;
     if (body is! Map || body[key] is! List) return <Map<String, dynamic>>[];
-    return (body[key] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    return (body[key] as List)
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 }
-

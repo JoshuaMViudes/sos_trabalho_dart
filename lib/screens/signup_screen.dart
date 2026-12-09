@@ -173,15 +173,14 @@ class _SignupScreenState extends State<SignupScreen> {
         throw Exception('Resposta inválida recebida do servidor.');
       }
 
-      await _session.save(
-        token: token,
-        user: Map<String, dynamic>.from(user),
-      );
+      await _session.save(token: token, user: Map<String, dynamic>.from(user));
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Conta criada. Bem-vindo, ${user['name'] ?? 'usuário'}!'),
+          content: Text(
+            'Conta criada. Bem-vindo, ${user['name'] ?? 'usuário'}!',
+          ),
           backgroundColor: Colors.green,
         ),
       );

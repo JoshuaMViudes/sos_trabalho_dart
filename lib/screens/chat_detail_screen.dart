@@ -34,7 +34,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void initState() {
     super.initState();
     _init();
-    _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) => _load(incremental: true));
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _load(incremental: true),
+    );
   }
 
   @override
@@ -56,18 +59,33 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     if (_polling || !mounted) return;
     _polling = true;
     try {
-      final lastId = _messages.isEmpty ? 0 : (_messages.map((m) => int.tryParse('${m['id']}') ?? 0).reduce((a, b) => a > b ? a : b));
-      final r = await _api.get('mensagens/${widget.userId}', queryParameters: incremental && lastId > 0 ? {'depois_de': lastId} : null);
+      final lastId = _messages.isEmpty
+          ? 0
+          : (_messages
+                .map((m) => int.tryParse('${m['id']}') ?? 0)
+                .reduce((a, b) => a > b ? a : b));
+      final r = await _api.get(
+        'mensagens/${widget.userId}',
+        queryParameters: incremental && lastId > 0
+            ? {'depois_de': lastId}
+            : null,
+      );
       final list = r['mensagens'];
 
       if (mounted) {
         setState(() {
           final received = list is List
-              ? list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+              ? list
+                    .whereType<Map>()
+                    .map((e) => Map<String, dynamic>.from(e))
+                    .toList()
               : <Map<String, dynamic>>[];
           if (incremental) {
             final known = _messages.map((m) => '${m['id']}').toSet();
-            _messages = [..._messages, ...received.where((m) => !known.contains('${m['id']}'))];
+            _messages = [
+              ..._messages,
+              ...received.where((m) => !known.contains('${m['id']}')),
+            ];
           } else {
             _messages = received;
           }
