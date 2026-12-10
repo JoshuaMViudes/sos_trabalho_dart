@@ -202,119 +202,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _edit() async {
     final u = _user ?? {};
-
-    final name = TextEditingController(text: '${u['name'] ?? ''}');
-    final cargo = TextEditingController(text: '${u['cargo'] ?? ''}');
-    final bio = TextEditingController(text: '${u['biografia'] ?? ''}');
-    final city = TextEditingController(text: '${u['cidade'] ?? ''}');
-    final state = TextEditingController(text: '${u['estado'] ?? ''}');
-    final sigla = TextEditingController(text: '${u['sigla'] ?? ''}');
+    final values = await showDialog<Map<String, String>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ProfileEditDialog(user: u),
+    );
+    if (values == null || !mounted) return;
 
     try {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Editar perfil'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final pair in <(String, TextEditingController)>[
-                  ('Nome', name),
-                  ('Cargo / Profissão', cargo),
-                  ('Biografia', bio),
-                  ('Cidade', city),
-                  ('Estado', state),
-                  ('UF', sigla),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: TextField(
-                      controller: pair.$2,
-                      maxLines: pair.$1 == 'Biografia' ? 4 : 1,
-                      decoration: InputDecoration(
-                        labelText: pair.$1,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+      final result = await _api.put('me', data: values);
+      final updatedUser = result['user'];
+
+      if (updatedUser is Map) {
+        _user = Map<String, dynamic>.from(updatedUser);
+        await _session.updateUser(_user!);
+      } else {
+        await _loadUser();
+      }
+
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Perfil atualizado com sucesso!')),
+      );
+    } on DioException catch (error) {
+      if (!mounted) return;
+      final data = error.response?.data;
+      final message = data is Map ? data['message']?.toString() : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            message ??
+                (error.response != null
+                    ? 'Erro ao atualizar o perfil.'
+                    : 'Falha de conexão. Verifique sua internet.'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Salvar'),
-            ),
-          ],
         ),
       );
-
-      if (ok != true || !mounted) return;
-
-      try {
-        final r = await _api.put(
-          'me',
-          data: {
-            'name': name.text.trim(),
-            'cargo': cargo.text.trim(),
-            'biografia': bio.text.trim(),
-            'cidade': city.text.trim(),
-            'estado': state.text.trim(),
-            'sigla': sigla.text.trim(),
-          },
-        );
-
-        final user = r['user'];
-
-        if (user is Map) {
-          _user = Map<String, dynamic>.from(user);
-          await _session.updateUser(_user!);
-        } else {
-          await _loadUser();
-        }
-
-        if (!mounted) return;
-
-        setState(() {});
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Perfil atualizado com sucesso!')),
-        );
-      } on DioException catch (e) {
-        if (!mounted) return;
-
-        final data = e.response?.data;
-        final message = data is Map ? data['message']?.toString() : null;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              message ??
-                  (e.response != null
-                      ? 'Erro ao atualizar o perfil.'
-                      : 'Falha de conexão. Verifique sua internet.'),
-            ),
-          ),
-        );
-      } catch (_) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível atualizar o perfil.')),
-        );
-      }
-    } finally {
-      name.dispose();
-      cargo.dispose();
-      bio.dispose();
-      city.dispose();
-      state.dispose();
-      sigla.dispose();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível atualizar o perfil.')),
+      );
     }
   }
 
@@ -707,6 +636,136 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _ProfileEditDialog extends StatefulWidget {
+  const _ProfileEditDialog({required this.user});
+
+  final Map<String, dynamic> user;
+
+  @override
+  State<_ProfileEditDialog> createState() => _ProfileEditDialogState();
+}
+
+class _ProfileEditDialogState extends State<_ProfileEditDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _cargo;
+  late final TextEditingController _bio;
+  late final TextEditingController _city;
+  late final TextEditingController _state;
+  late final TextEditingController _sigla;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: '${widget.user['name'] ?? ''}');
+    _cargo = TextEditingController(text: '${widget.user['cargo'] ?? ''}');
+    _bio = TextEditingController(text: '${widget.user['biografia'] ?? ''}');
+    _city = TextEditingController(text: '${widget.user['cidade'] ?? ''}');
+    _state = TextEditingController(text: '${widget.user['estado'] ?? ''}');
+    _sigla = TextEditingController(text: '${widget.user['sigla'] ?? ''}');
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _cargo.dispose();
+    _bio.dispose();
+    _city.dispose();
+    _state.dispose();
+    _sigla.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop(<String, String>{
+      'name': _name.text.trim(),
+      'cargo': _cargo.text.trim(),
+      'biografia': _bio.text.trim(),
+      'cidade': _city.text.trim(),
+      'estado': _state.text.trim(),
+      'sigla': _sigla.text.trim().toUpperCase(),
+    });
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    int maxLines = 1,
+    int? maxLength,
+    String? Function(String?)? validator,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: controller,
+        maxLines: maxLines,
+        maxLength: maxLength,
+        validator: validator,
+        textCapitalization: label == 'UF'
+            ? TextCapitalization.characters
+            : TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: label,
+          alignLabelWithHint: maxLines > 1,
+          counterText: '',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.sizeOf(context).height * .62;
+    return AlertDialog(
+      title: const Text('Editar perfil'),
+      content: SizedBox(
+        width: 420,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Text(
+                  'Mantenha seus dados profissionais atualizados.',
+                  style: TextStyle(color: AppColors.muted),
+                ),
+                const SizedBox(height: 16),
+                _field(
+                  'Nome',
+                  _name,
+                  maxLength: 255,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Informe seu nome.'
+                      : null,
+                ),
+                _field('Cargo / Profissão', _cargo, maxLength: 100),
+                _field('Biografia', _bio, maxLines: 4, maxLength: 1000),
+                _field('Cidade', _city, maxLength: 100),
+                _field('Estado', _state, maxLength: 60),
+                _field('UF', _sigla, maxLength: 2),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Salvar alterações'),
+        ),
+      ],
     );
   }
 }

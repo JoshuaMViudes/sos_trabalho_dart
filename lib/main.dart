@@ -152,29 +152,150 @@ class MainScaffold extends StatefulWidget {
 
 class _MainScaffoldState extends State<MainScaffold> {
   int _index = 0;
+  int _previousIndex = 0;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final _pages = const [
-    HomeScreen(),
+  late final _pages = <Widget>[
+    HomeScreen(onOpenMenu: _openMenu),
     SearchScreen(),
     ApplicationsScreen(),
     ChatListScreen(),
-    ChatbotScreen(),
+    ChatbotScreen(onExit: _leaveChatbotTab),
     ProfileScreen(),
   ];
+
+  void _openMenu() => _scaffoldKey.currentState?.openDrawer();
+
+  void _selectPage(int index) {
+    if (index == _index) return;
+    setState(() {
+      _previousIndex = _index;
+      _index = index;
+    });
+  }
+
+  void _leaveChatbotTab() {
+    _selectPage(_previousIndex == 4 ? 0 : _previousIndex);
+  }
+
+  Future<void> _selectPageFromDrawer(
+    BuildContext drawerContext,
+    int index,
+  ) async {
+    final openAssistantAsPage =
+        index == 4 && MediaQuery.sizeOf(drawerContext).width < 900;
+    Navigator.of(drawerContext).pop();
+    if (openAssistantAsPage) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted) return;
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const ChatbotScreen()));
+      return;
+    }
+    _selectPage(index);
+  }
+
+  Widget _drawerItem(
+    BuildContext drawerContext,
+    int index,
+    IconData icon,
+    String label,
+  ) => ListTile(
+    selected: _index == index,
+    leading: Icon(icon),
+    title: Text(label),
+    onTap: () => _selectPageFromDrawer(drawerContext, index),
+  );
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
 
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.brand, AppColors.navy],
+                  ),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.work_outline_rounded, color: Colors.white),
+                    SizedBox(height: 10),
+                    Text(
+                      'SOS Trabalho',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      'Navegue pela sua conta',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  children: [
+                    _drawerItem(context, 0, Icons.home_outlined, 'Início'),
+                    _drawerItem(
+                      context,
+                      1,
+                      Icons.search_rounded,
+                      'Buscar vagas',
+                    ),
+                    _drawerItem(
+                      context,
+                      2,
+                      Icons.assignment_outlined,
+                      'Candidaturas',
+                    ),
+                    _drawerItem(
+                      context,
+                      3,
+                      Icons.chat_bubble_outline_rounded,
+                      'Mensagens',
+                    ),
+                    _drawerItem(
+                      context,
+                      4,
+                      Icons.smart_toy_outlined,
+                      'Assistente SOS',
+                    ),
+                    _drawerItem(
+                      context,
+                      5,
+                      Icons.person_outline_rounded,
+                      'Meu perfil',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       body: Row(
         children: [
           if (isDesktop)
             NavigationRail(
               selectedIndex: _index,
-              onDestinationSelected: (i) {
-                setState(() => _index = i);
-              },
+              onDestinationSelected: _selectPage,
               labelType: NavigationRailLabelType.all,
               destinations: const [
                 NavigationRailDestination(
@@ -227,9 +348,7 @@ class _MainScaffoldState extends State<MainScaffold> {
           ? null
           : NavigationBar(
               selectedIndex: _index == 5 ? 4 : _index,
-              onDestinationSelected: (i) {
-                setState(() => _index = i == 4 ? 5 : i);
-              },
+              onDestinationSelected: (i) => _selectPage(i == 4 ? 5 : i),
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined),

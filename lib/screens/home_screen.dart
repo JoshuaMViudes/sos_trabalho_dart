@@ -11,7 +11,9 @@ import 'job_detail_screen.dart';
 import 'notifications_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onOpenMenu});
+
+  final VoidCallback? onOpenMenu;
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -72,6 +74,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final firstName = '${_user?['name'] ?? 'bem-vindo'}'.split(' ').first;
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: widget.onOpenMenu == null
+            ? null
+            : IconButton(
+                tooltip: 'Abrir menu',
+                onPressed: widget.onOpenMenu,
+                icon: const Icon(Icons.menu_rounded),
+              ),
         title: Row(
           children: [
             Container(

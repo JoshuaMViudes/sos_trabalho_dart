@@ -19,3 +19,4 @@ build/
 /ios/Flutter/.last_build_id
 /ios/Pods/
 /macos/Pods/
+.dart-tool/

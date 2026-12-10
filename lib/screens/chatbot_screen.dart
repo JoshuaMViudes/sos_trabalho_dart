@@ -9,7 +9,9 @@ import '../services/session_service.dart';
 import '../theme.dart';
 
 class ChatbotScreen extends StatefulWidget {
-  const ChatbotScreen({super.key});
+  const ChatbotScreen({super.key, this.onExit});
+
+  final VoidCallback? onExit;
 
   @override
   State<ChatbotScreen> createState() => _ChatbotScreenState();
@@ -22,6 +24,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
 
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _api = ApiService();
   final _random = Random.secure();
   final List<Map<String, dynamic>> _conversations = [];
@@ -134,6 +137,19 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     _jumpToBottom();
   }
 
+  Future<void> _exitAssistant() async {
+    final navigator = Navigator.of(context);
+    _scaffoldKey.currentState?.closeDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+
+    if (widget.onExit != null) {
+      widget.onExit!();
+    } else if (navigator.canPop()) {
+      navigator.pop();
+    }
+  }
+
   Future<void> _deleteConversation(String id) async {
     setState(() {
       _conversations.removeWhere((item) => item['id'] == id);
@@ -238,6 +254,17 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 ],
               ),
             ),
+            ListTile(
+              leading: const Icon(
+                Icons.arrow_back_rounded,
+                color: AppColors.brand,
+              ),
+              title: const Text('Voltar ao aplicativo'),
+              subtitle: const Text(
+                'Fechar o assistente e continuar de onde parou',
+              ),
+              onTap: _exitAssistant,
+            ),
             const Divider(height: 1),
             Expanded(
               child: _conversations.isEmpty
@@ -291,6 +318,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   Widget build(BuildContext context) {
     final messages = _messages;
     return Scaffold(
+      key: _scaffoldKey,
       appBar: AppBar(
         title: const Text('Assistente SOS Trabalho'),
         actions: [

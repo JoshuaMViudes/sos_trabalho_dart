@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
@@ -26,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _loading = false;
   bool _obscure = true;
-  bool _adminMode = false;
+  bool _requiresAdminTotp = false;
   FirebaseAuth? get _firebaseAuth =>
       Firebase.apps.isEmpty ? null : FirebaseAuth.instance;
 
@@ -61,6 +62,14 @@ class _LoginScreenState extends State<LoginScreen> {
     return 'Não foi possível entrar. Tente novamente.';
   }
 
+  void _onCredentialsChanged(String _) {
+    if (!_requiresAdminTotp) return;
+    setState(() {
+      _requiresAdminTotp = false;
+      _totpCtrl.clear();
+    });
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -68,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
 
     try {
-      final data = _adminMode
+      final data = _requiresAdminTotp
           ? await _api.adminLogin(
               email: _emailCtrl.text,
               password: _passCtrl.text,
@@ -93,9 +102,26 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.pushReplacementNamed(context, '/main');
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (_) => false);
     } on DioException catch (error) {
       if (!mounted) return;
+      final responseData = error.response?.data;
+      if (!_requiresAdminTotp &&
+          responseData is Map &&
+          responseData['requires_admin_totp'] == true) {
+        setState(() {
+          _requiresAdminTotp = true;
+          _totpCtrl.clear();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Senha confirmada. Informe o código de 6 dígitos do Authenticator.',
+            ),
+          ),
+        );
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_errorMessage(error)),
@@ -224,11 +250,11 @@ class _LoginScreenState extends State<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Bem-vindo, ${user['name'] ?? 'usuário'}!')),
     );
-    Navigator.pushReplacementNamed(context, '/main');
+    Navigator.pushNamedAndRemoveUntil(context, '/main', (_) => false);
   }
 
   Future<void> _loginGoogle() async {
-    if (_loading || _adminMode) return;
+    if (_loading || _requiresAdminTotp) return;
     final auth = _firebaseAuth;
     if (auth == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -274,7 +300,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _loginPhone() async {
-    if (_loading || _adminMode) return;
+    if (_loading || _requiresAdminTotp) return;
     final auth = _firebaseAuth;
     if (auth == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -286,33 +312,11 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       return;
     }
-    final phoneController = TextEditingController(text: '+55');
     final phone = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Entrar por SMS'),
-        content: TextField(
-          controller: phoneController,
-          keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(
-            labelText: 'Telefone com DDD',
-            hintText: '+5511999999999',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, phoneController.text.trim()),
-            child: const Text('Enviar código'),
-          ),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (_) => const _PhoneNumberDialog(),
     );
-    phoneController.dispose();
     if (phone == null || phone.replaceAll(RegExp(r'\D'), '').length < 12) {
       return;
     }
@@ -362,77 +366,99 @@ class _LoginScreenState extends State<LoginScreen> {
   ) async {
     final completer = Completer<PhoneAuthCredential>();
     var codeSentReceived = false;
-    await auth.verifyPhoneNumber(
-      phoneNumber: phone,
-      timeout: const Duration(seconds: 60),
-      verificationCompleted: (credential) {
-        if (!completer.isCompleted) completer.complete(credential);
-      },
-      verificationFailed: (error) {
-        if (!completer.isCompleted) completer.completeError(error);
-      },
-      codeSent: (verificationId, _) async {
-        codeSentReceived = true;
-        if (completer.isCompleted || !mounted) return;
-        final controller = TextEditingController();
-        final code = await showDialog<String>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            title: const Text('Código de verificação'),
-            content: TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              decoration: const InputDecoration(
-                labelText: 'Código recebido por SMS',
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, controller.text.trim()),
-                child: const Text('Confirmar'),
-              ),
-            ],
-          ),
-        );
-        controller.dispose();
-        if (completer.isCompleted) return;
-        if (code == null || code.length != 6) {
-          completer.completeError(
-            FirebaseAuthException(
-              code: 'sms-code-cancelled',
-              message: 'Verificação por SMS cancelada.',
-            ),
-          );
-        } else {
-          completer.complete(
-            PhoneAuthProvider.credential(
-              verificationId: verificationId,
-              smsCode: code,
-            ),
-          );
-        }
-      },
-      codeAutoRetrievalTimeout: (verificationId) {
-        // O timeout de leitura automática não invalida o SMS digitado manualmente.
-        // Só encerra o fluxo se o Firebase nem sequer tiver enviado o callback codeSent.
-        if (!codeSentReceived && !completer.isCompleted) {
-          completer.completeError(
-            FirebaseAuthException(
-              code: 'sms-timeout',
+    var verificationExpired = false;
+    // Firebase permite desativar Play Integrity/reCAPTCHA em testes, mas apenas
+    // para números fictícios cadastrados no Console. Nunca aplicar em release.
+    if (kDebugMode) {
+      debugPrint('SOS SMS: preparando modo de teste do Firebase');
+      await auth.setSettings(appVerificationDisabledForTesting: true);
+    }
+    debugPrint('SOS SMS: iniciando verificação');
+    await auth
+        .verifyPhoneNumber(
+          phoneNumber: phone,
+          timeout: const Duration(seconds: 60),
+          verificationCompleted: (credential) {
+            debugPrint('SOS SMS: verificação automática concluída');
+            if (!verificationExpired && !completer.isCompleted) {
+              completer.complete(credential);
+            }
+          },
+          verificationFailed: (error) {
+            debugPrint('SOS SMS: Firebase recusou verificação (${error.code})');
+            if (!verificationExpired && !completer.isCompleted) {
+              completer.completeError(error);
+            }
+          },
+          codeSent: (verificationId, _) async {
+            codeSentReceived = true;
+            debugPrint('SOS SMS: callback de código recebido');
+            if (verificationExpired || completer.isCompleted || !mounted) {
+              return;
+            }
+            final code = await showDialog<String>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => const _PhoneVerificationCodeDialog(),
+            );
+            if (completer.isCompleted) return;
+            if (code == null || code.length != 6) {
+              completer.completeError(
+                FirebaseAuthException(
+                  code: 'sms-code-cancelled',
+                  message: 'Verificação por SMS cancelada.',
+                ),
+              );
+            } else {
+              completer.complete(
+                PhoneAuthProvider.credential(
+                  verificationId: verificationId,
+                  smsCode: code,
+                ),
+              );
+            }
+          },
+          codeAutoRetrievalTimeout: (verificationId) {
+            debugPrint('SOS SMS: tempo de leitura automática esgotado');
+            // O timeout de leitura automática não invalida o SMS digitado manualmente.
+            // Só encerra o fluxo se o Firebase nem sequer tiver enviado o callback codeSent.
+            if (!verificationExpired &&
+                !codeSentReceived &&
+                !completer.isCompleted) {
+              completer.completeError(
+                FirebaseAuthException(
+                  code: 'sms-timeout',
+                  message:
+                      'Não foi possível iniciar a verificação por SMS. Tente novamente.',
+                ),
+              );
+            }
+          },
+        )
+        .timeout(
+          const Duration(seconds: 20),
+          onTimeout: () {
+            verificationExpired = true;
+            debugPrint('SOS SMS: timeout ao iniciar solicitação');
+            throw FirebaseAuthException(
+              code: 'sms-request-timeout',
               message:
-                  'Não foi possível iniciar a verificação por SMS. Tente novamente.',
-            ),
-          );
-        }
+                  'O Firebase demorou para iniciar o SMS. Confira a conexão e a configuração de telefone no Firebase e tente novamente.',
+            );
+          },
+        );
+    return completer.future.timeout(
+      const Duration(seconds: 75),
+      onTimeout: () {
+        verificationExpired = true;
+        debugPrint('SOS SMS: timeout aguardando código ou verificação');
+        throw FirebaseAuthException(
+          code: 'sms-timeout',
+          message:
+              'A verificação por SMS demorou demais. Confira a conexão e use um telefone de teste configurado no Firebase durante a apresentação.',
+        );
       },
     );
-    return completer.future;
   }
 
   @override
@@ -466,6 +492,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _emailCtrl,
                   keyboardType: TextInputType.emailAddress,
                   validator: Validators.email,
+                  onChanged: _onCredentialsChanged,
                   decoration: InputDecoration(
                     hintText: 'Email',
                     prefixIcon: const Icon(Icons.email_outlined),
@@ -482,6 +509,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _passCtrl,
                   obscureText: _obscure,
                   validator: Validators.password,
+                  onChanged: _onCredentialsChanged,
                   decoration: InputDecoration(
                     hintText: 'Senha',
                     prefixIcon: const Icon(Icons.lock_outline),
@@ -500,29 +528,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _adminMode,
-                  onChanged: _loading
-                      ? null
-                      : (value) => setState(() => _adminMode = value),
-                  title: const Text('Acesso administrativo'),
-                  subtitle: const Text('Exige senha e código do Authenticator'),
-                ),
-                if (_adminMode) ...[
-                  const SizedBox(height: 8),
+                if (_requiresAdminTotp) ...[
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _totpCtrl,
+                    autofocus: _requiresAdminTotp,
                     keyboardType: TextInputType.number,
                     maxLength: 6,
                     validator: (value) =>
-                        _adminMode &&
+                        _requiresAdminTotp &&
                             (value == null ||
                                 !RegExp(r'^\d{6}$').hasMatch(value))
                         ? 'Informe o código de 6 dígitos.'
                         : null,
                     decoration: const InputDecoration(
-                      hintText: 'Código autenticador',
+                      labelText: 'Código do Authenticator',
+                      hintText: '000000',
                       prefixIcon: Icon(Icons.verified_user_outlined),
                       filled: true,
                       fillColor: Colors.white,
@@ -571,13 +592,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 20),
                 OutlinedButton.icon(
-                  onPressed: _loading || _adminMode ? null : _loginGoogle,
+                  onPressed: _loading || _requiresAdminTotp
+                      ? null
+                      : _loginGoogle,
                   icon: const Icon(Icons.g_mobiledata, size: 28),
                   label: const Text('Continuar com Google'),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
-                  onPressed: _loading || _adminMode ? null : _loginPhone,
+                  onPressed: _loading || _requiresAdminTotp
+                      ? null
+                      : _loginPhone,
                   icon: const Icon(Icons.sms_outlined),
                   label: const Text('Entrar com telefone (SMS)'),
                 ),
@@ -599,5 +624,102 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+  }
+}
+
+class _PhoneNumberDialog extends StatefulWidget {
+  const _PhoneNumberDialog();
+
+  @override
+  State<_PhoneNumberDialog> createState() => _PhoneNumberDialogState();
+}
+
+class _PhoneNumberDialogState extends State<_PhoneNumberDialog> {
+  late final TextEditingController _phoneController;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneController = TextEditingController(text: '+55');
+  }
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Entrar por SMS'),
+    content: TextField(
+      controller: _phoneController,
+      autofocus: true,
+      keyboardType: TextInputType.phone,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submit(),
+      decoration: const InputDecoration(
+        labelText: 'Telefone com DDD',
+        hintText: '+5511999999999',
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(onPressed: _submit, child: const Text('Enviar código')),
+    ],
+  );
+
+  void _submit() {
+    Navigator.of(context).pop(_phoneController.text.trim());
+  }
+}
+
+class _PhoneVerificationCodeDialog extends StatefulWidget {
+  const _PhoneVerificationCodeDialog();
+
+  @override
+  State<_PhoneVerificationCodeDialog> createState() =>
+      _PhoneVerificationCodeDialogState();
+}
+
+class _PhoneVerificationCodeDialogState
+    extends State<_PhoneVerificationCodeDialog> {
+  final _codeController = TextEditingController();
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Código de verificação'),
+    content: TextField(
+      controller: _codeController,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      maxLength: 6,
+      onSubmitted: (_) => _confirm(),
+      decoration: const InputDecoration(
+        labelText: 'Código recebido por SMS',
+        hintText: '000000',
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(onPressed: _confirm, child: const Text('Confirmar')),
+    ],
+  );
+
+  void _confirm() {
+    Navigator.of(context).pop(_codeController.text.trim());
   }
 }
