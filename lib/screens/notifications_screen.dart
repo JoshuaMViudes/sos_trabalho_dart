@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -229,6 +230,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(
         title: const Text('Notificações'),
         actions: [
+          const AppMenuButton(),
           if (_items.isNotEmpty)
             PopupMenuButton<String>(
               tooltip: 'Mais opções',

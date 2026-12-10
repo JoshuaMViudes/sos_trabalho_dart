@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -157,6 +158,7 @@ class _JobCandidatesScreenState extends State<JobCandidatesScreen> {
       appBar: AppBar(
         title: const Text('Candidatos'),
         actions: [
+          const AppMenuButton(),
           IconButton(
             onPressed: _loading ? null : _loadCandidates,
             tooltip: 'Atualizar',

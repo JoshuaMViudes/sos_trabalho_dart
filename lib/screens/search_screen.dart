@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -101,7 +102,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Buscar vagas')),
+    appBar: AppBar(
+      actions: const [AppMenuButton()],
+      title: const Text('Buscar vagas'),
+    ),
     body: Column(
       children: [
         Container(

@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -165,6 +166,7 @@ class _MyJobsScreenState extends State<MyJobsScreen> {
       appBar: AppBar(
         title: const Text('Minhas vagas'),
         actions: [
+          const AppMenuButton(),
           IconButton(
             onPressed: _loading ? null : _loadJobs,
             tooltip: 'Atualizar',
@@ -686,7 +688,10 @@ class _JobFormScreenState extends State<JobFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_editing ? 'Editar vaga' : 'Anunciar vaga')),
+      appBar: AppBar(
+        title: Text(_editing ? 'Editar vaga' : 'Anunciar vaga'),
+        actions: const [AppMenuButton()],
+      ),
       body: _loadingCategories
           ? const Center(child: CircularProgressIndicator())
           : ListView(

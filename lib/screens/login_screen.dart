@@ -334,11 +334,9 @@ class _LoginScreenState extends State<LoginScreen> {
         await auth.signOut();
       } catch (_) {}
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message ?? 'Falha na autenticação por SMS.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_phoneAuthErrorMessage(e))));
       }
     } on DioException catch (e) {
       try {
@@ -357,6 +355,24 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _phoneAuthErrorMessage(FirebaseAuthException error) {
+    switch (error.code) {
+      case 'operation-not-allowed':
+        return 'O login por telefone está desativado no Firebase. Ative Telefone em Authentication > Método de login.';
+      case 'sms-region-not-allowed':
+        return 'O Firebase bloqueou o envio para o Brasil. Em Authentication > Configurações, permita SMS para a região Brasil (+55).';
+      case 'too-many-requests':
+        return 'O Firebase limitou temporariamente as tentativas. Aguarde um pouco antes de tentar de novo.';
+      case 'invalid-phone-number':
+        return 'Confira o telefone com código do país e DDD, por exemplo +55 14 99999-9999.';
+      case 'quota-exceeded':
+        return 'A cota de SMS do Firebase foi atingida. Use um telefone de teste configurado no Console.';
+      default:
+        return error.message ??
+            'Falha na autenticação por SMS (${error.code}).';
     }
   }
 

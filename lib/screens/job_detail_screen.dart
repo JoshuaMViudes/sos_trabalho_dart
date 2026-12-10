@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -266,6 +267,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       appBar: AppBar(
         title: const Text('Detalhes da vaga'),
         actions: [
+          const AppMenuButton(),
           IconButton(
             tooltip: _job.favorited ? 'Remover dos favoritos' : 'Salvar vaga',
             onPressed: _favoriteBusy ? null : _toggleFavorite,

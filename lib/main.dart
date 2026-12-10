@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'services/api_service.dart';
 import 'services/session_service.dart';
+import 'services/app_navigation.dart';
 import 'theme.dart';
 
 import 'screens/splash_screen.dart';
@@ -153,10 +154,9 @@ class MainScaffold extends StatefulWidget {
 class _MainScaffoldState extends State<MainScaffold> {
   int _index = 0;
   int _previousIndex = 0;
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   late final _pages = <Widget>[
-    HomeScreen(onOpenMenu: _openMenu),
+    const HomeScreen(),
     SearchScreen(),
     ApplicationsScreen(),
     ChatListScreen(),
@@ -164,7 +164,31 @@ class _MainScaffoldState extends State<MainScaffold> {
     ProfileScreen(),
   ];
 
-  void _openMenu() => _scaffoldKey.currentState?.openDrawer();
+  @override
+  void initState() {
+    super.initState();
+    AppNavigation.onSelectTab = _selectFromMenu;
+  }
+
+  void _selectFromMenu(int index) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (index == 4 && MediaQuery.sizeOf(context).width < 900) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              ChatbotScreen(onExit: () => Navigator.of(context).pop()),
+        ),
+      );
+      return;
+    }
+    _selectPage(index);
+  }
+
+  @override
+  void dispose() {
+    AppNavigation.onSelectTab = null;
+    super.dispose();
+  }
 
   void _selectPage(int index) {
     if (index == _index) return;
@@ -178,118 +202,11 @@ class _MainScaffoldState extends State<MainScaffold> {
     _selectPage(_previousIndex == 4 ? 0 : _previousIndex);
   }
 
-  Future<void> _selectPageFromDrawer(
-    BuildContext drawerContext,
-    int index,
-  ) async {
-    final openAssistantAsPage =
-        index == 4 && MediaQuery.sizeOf(drawerContext).width < 900;
-    Navigator.of(drawerContext).pop();
-    if (openAssistantAsPage) {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (!mounted) return;
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const ChatbotScreen()));
-      return;
-    }
-    _selectPage(index);
-  }
-
-  Widget _drawerItem(
-    BuildContext drawerContext,
-    int index,
-    IconData icon,
-    String label,
-  ) => ListTile(
-    selected: _index == index,
-    leading: Icon(icon),
-    title: Text(label),
-    onTap: () => _selectPageFromDrawer(drawerContext, index),
-  );
-
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
 
     return Scaffold(
-      key: _scaffoldKey,
-      drawer: Drawer(
-        child: SafeArea(
-          child: Column(
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.brand, AppColors.navy],
-                  ),
-                ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.work_outline_rounded, color: Colors.white),
-                    SizedBox(height: 10),
-                    Text(
-                      'SOS Trabalho',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      'Navegue pela sua conta',
-                      style: TextStyle(color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  children: [
-                    _drawerItem(context, 0, Icons.home_outlined, 'Início'),
-                    _drawerItem(
-                      context,
-                      1,
-                      Icons.search_rounded,
-                      'Buscar vagas',
-                    ),
-                    _drawerItem(
-                      context,
-                      2,
-                      Icons.assignment_outlined,
-                      'Candidaturas',
-                    ),
-                    _drawerItem(
-                      context,
-                      3,
-                      Icons.chat_bubble_outline_rounded,
-                      'Mensagens',
-                    ),
-                    _drawerItem(
-                      context,
-                      4,
-                      Icons.smart_toy_outlined,
-                      'Assistente SOS',
-                    ),
-                    _drawerItem(
-                      context,
-                      5,
-                      Icons.person_outline_rounded,
-                      'Meu perfil',
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
       body: Row(
         children: [
           if (isDesktop)

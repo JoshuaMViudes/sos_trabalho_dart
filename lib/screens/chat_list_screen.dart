@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 
@@ -168,6 +169,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       appBar: AppBar(
         title: const Text('Mensagens'),
         actions: [
+          const AppMenuButton(),
           IconButton(
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh),

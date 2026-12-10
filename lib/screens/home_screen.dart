@@ -5,15 +5,14 @@ import '../models.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
 import '../theme.dart';
+import '../widgets/app_menu_button.dart';
 import 'companies_screen.dart';
 import 'favorites_screen.dart';
 import 'job_detail_screen.dart';
 import 'notifications_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.onOpenMenu});
-
-  final VoidCallback? onOpenMenu;
+  const HomeScreen({super.key});
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -75,13 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: widget.onOpenMenu == null
-            ? null
-            : IconButton(
-                tooltip: 'Abrir menu',
-                onPressed: widget.onOpenMenu,
-                icon: const Icon(Icons.menu_rounded),
-              ),
+        leading: const AppMenuButton(),
         title: Row(
           children: [
             Container(

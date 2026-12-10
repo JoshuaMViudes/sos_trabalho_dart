@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/app_menu_button.dart';
+
 import '../models.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
@@ -73,7 +75,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Vagas favoritas')),
+      appBar: AppBar(
+        title: const Text('Vagas favoritas'),
+        actions: const [AppMenuButton()],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

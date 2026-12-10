@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -49,7 +50,10 @@ class SupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajuda e suporte')),
+      appBar: AppBar(
+        actions: const [AppMenuButton()],
+        title: const Text('Ajuda e suporte'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [

@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
@@ -147,7 +148,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
+      appBar: AppBar(
+        actions: const [AppMenuButton()],
+        title: Text(widget.name),
+      ),
       body: Column(
         children: [
           Expanded(

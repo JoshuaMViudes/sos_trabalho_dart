@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -55,7 +56,10 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Empresas')),
+    appBar: AppBar(
+      actions: const [AppMenuButton()],
+      title: const Text('Empresas'),
+    ),
     body: Column(
       children: [
         Padding(

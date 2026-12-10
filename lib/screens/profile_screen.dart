@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -442,6 +443,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: const Text('Meu Perfil'),
         actions: [
+          const AppMenuButton(),
           IconButton(
             onPressed: _loading ? null : _loadUser,
             icon: const Icon(Icons.refresh),

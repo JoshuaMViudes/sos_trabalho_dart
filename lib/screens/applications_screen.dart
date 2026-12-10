@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -395,6 +396,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
       appBar: AppBar(
         title: const Text('Minhas candidaturas'),
         actions: [
+          const AppMenuButton(),
           if (_items.isNotEmpty)
             IconButton(
               tooltip: 'Cancelar todas',

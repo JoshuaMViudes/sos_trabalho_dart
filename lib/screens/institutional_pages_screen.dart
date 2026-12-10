@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -65,7 +66,10 @@ class _InstitutionalPagesScreenState extends State<InstitutionalPagesScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sobre e informações')),
+    appBar: AppBar(
+      actions: const [AppMenuButton()],
+      title: const Text('Sobre e informações'),
+    ),
     body: _loading
         ? const Center(child: CircularProgressIndicator())
         : _error != null
@@ -289,7 +293,7 @@ class _InstitutionalPageDetailScreenState
     final sections = page?['secoes'];
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: const [AppMenuButton()]),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null || page == null

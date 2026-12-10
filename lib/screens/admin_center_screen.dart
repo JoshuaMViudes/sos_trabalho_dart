@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -86,6 +87,7 @@ class _AdminCenterScreenState extends State<AdminCenterScreen> {
       length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
+          actions: const [AppMenuButton()],
           title: const Text('Administração'),
           backgroundColor: AppColors.navy,
           foregroundColor: Colors.white,

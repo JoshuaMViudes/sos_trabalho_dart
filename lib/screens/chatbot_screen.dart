@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -320,8 +321,15 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     return Scaffold(
       key: _scaffoldKey,
       appBar: AppBar(
+        leading: const AppMenuButton(),
+        automaticallyImplyLeading: false,
         title: const Text('Assistente SOS Trabalho'),
         actions: [
+          IconButton(
+            tooltip: 'Histórico de conversas',
+            onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            icon: const Icon(Icons.history_rounded),
+          ),
           IconButton(
             tooltip: 'Nova conversa',
             onPressed: _loadingHistory ? null : _createConversation,

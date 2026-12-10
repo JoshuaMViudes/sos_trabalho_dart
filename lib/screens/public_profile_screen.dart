@@ -1,3 +1,4 @@
+import '../widgets/app_menu_button.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
@@ -287,6 +288,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       appBar: AppBar(
         title: const Text('Perfil público'),
         actions: [
+          const AppMenuButton(),
           PopupMenuButton<String>(
             tooltip: 'Opções de segurança',
             onSelected: _securityAction,
