@@ -273,6 +273,15 @@ class _InstitutionalPageDetailScreenState
     return Icons.check_circle_outline_rounded;
   }
 
+  IconData _pageIcon(String slug, String title) {
+    final value = '$slug $title'.toLowerCase();
+    if (value.contains('privacidade')) return Icons.shield_outlined;
+    if (value.contains('termo')) return Icons.gavel_rounded;
+    if (value.contains('funciona')) return Icons.route_rounded;
+    if (value.contains('sobre')) return Icons.work_outline_rounded;
+    return Icons.article_outlined;
+  }
+
   @override
   Widget build(BuildContext context) {
     final page = _page;
@@ -292,37 +301,64 @@ class _InstitutionalPageDetailScreenState
               onAction: _load,
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
               children: [
                 Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: AppColors.hairline),
+                    borderRadius: BorderRadius.circular(24),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.brand, AppColors.navy],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.navy.withValues(alpha: .18),
+                        blurRadius: 22,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEAF0FC),
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: const Icon(
-                          Icons.article_outlined,
-                          color: AppColors.brand,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .16),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(
+                              _pageIcon(widget.slug, title),
+                              color: Colors.white,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              'SOS TRABALHO  •  INFORMAÇÕES',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                                letterSpacing: 1.1,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 18),
                       Text(
                         title,
                         style: const TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 22,
-                          height: 1.2,
+                          color: Colors.white,
+                          fontSize: 25,
+                          height: 1.15,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -331,35 +367,48 @@ class _InstitutionalPageDetailScreenState
                         Text(
                           '${page['resumo']}',
                           style: const TextStyle(
-                            color: AppColors.muted,
-                            height: 1.45,
+                            color: Colors.white,
+                            height: 1.5,
+                            fontSize: 14,
                           ),
                         ),
                       ],
                       if (page['atualizado_em'] != null) ...[
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.update_rounded,
-                              size: 16,
-                              color: AppColors.muted,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Atualizado em ${page['atualizado_em']}',
-                              style: const TextStyle(
-                                color: AppColors.muted,
-                                fontSize: 12,
+                        const SizedBox(height: 17),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .13),
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.update_rounded,
+                                size: 15,
+                                color: Colors.white70,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Text(
+                                'Atualizado em ${page['atualizado_em']}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 22),
                 if (sections is List)
                   for (final section in sections.whereType<Map>())
                     _InstitutionalSection(
@@ -369,6 +418,13 @@ class _InstitutionalPageDetailScreenState
                           ? section['itens'] as List
                           : const [],
                       icon: _sectionIcon('${section['titulo'] ?? ''}'),
+                      numbered:
+                          '${section['titulo'] ?? ''}'.toLowerCase().contains(
+                            'quero',
+                          ) ||
+                          '${section['titulo'] ?? ''}'.toLowerCase().contains(
+                            'passo',
+                          ),
                     ),
               ],
             ),
@@ -382,105 +438,143 @@ class _InstitutionalSection extends StatelessWidget {
     required this.text,
     required this.items,
     required this.icon,
+    required this.numbered,
   });
 
   final String title;
   final String? text;
   final List items;
   final IconData icon;
+  final bool numbered;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 12),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 21, color: AppColors.brand),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 17),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: AppColors.hairline),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x080E2D62),
+          blurRadius: 14,
+          offset: Offset(0, 5),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF0FC),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 20, color: AppColors.brand),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 16,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-            ],
-          ),
-          if (text != null && text!.trim().isNotEmpty) ...[
-            const SizedBox(height: 11),
-            Text(
-              text!,
-              style: const TextStyle(color: Color(0xFF293448), height: 1.55),
             ),
           ],
-          for (final item in items) ...[
-            const SizedBox(height: 10),
-            if (item is Map)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF4F7FD),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if ('${item['p'] ?? ''}'.isNotEmpty)
-                      Text(
-                        '${item['p']}',
-                        style: const TextStyle(
-                          color: AppColors.navy,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    if ('${item['r'] ?? ''}'.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        '${item['r']}',
-                        style: const TextStyle(
-                          color: AppColors.muted,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.check_circle_outline_rounded,
-                    size: 18,
-                    color: AppColors.brand,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      '$item',
-                      style: const TextStyle(
-                        color: Color(0xFF293448),
-                        height: 1.45,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-          ],
+        ),
+        if (text != null && text!.trim().isNotEmpty) ...[
+          const SizedBox(height: 13),
+          Text(
+            text!,
+            style: const TextStyle(color: Color(0xFF293448), height: 1.6),
+          ),
         ],
-      ),
+        for (var index = 0; index < items.length; index++) ...[
+          SizedBox(height: index == 0 ? 13 : 10),
+          _buildItem(items[index], index),
+        ],
+      ],
     ),
   );
+
+  Widget _buildItem(dynamic item, int index) {
+    if (item is Map) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4F7FD),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if ('${item['p'] ?? ''}'.isNotEmpty)
+              Text(
+                '${item['p']}',
+                style: const TextStyle(
+                  color: AppColors.navy,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            if ('${item['r'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                '${item['r']}',
+                style: const TextStyle(color: AppColors.muted, height: 1.45),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final raw = '$item'.replaceFirst(RegExp(r'^\s*\d+[.)]\s*'), '');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (numbered)
+          Container(
+            width: 25,
+            height: 25,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Color(0xFFEAF0FC),
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '${index + 1}',
+              style: const TextStyle(
+                color: AppColors.brand,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          )
+        else
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Icon(Icons.circle, size: 6, color: AppColors.accent),
+          ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            raw,
+            style: const TextStyle(color: Color(0xFF293448), height: 1.5),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _InformationState extends StatelessWidget {
