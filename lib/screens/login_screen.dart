@@ -238,6 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<PhoneAuthCredential> _requestPhoneCredential(String phone) async {
     final completer = Completer<PhoneAuthCredential>();
+    var codeSentReceived = false;
     await _firebaseAuth.verifyPhoneNumber(
       phoneNumber: phone,
       timeout: const Duration(seconds: 60),
@@ -248,6 +249,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (!completer.isCompleted) completer.completeError(error);
       },
       codeSent: (verificationId, _) async {
+        codeSentReceived = true;
         if (completer.isCompleted || !mounted) return;
         final controller = TextEditingController();
         final code = await showDialog<String>(
@@ -276,25 +278,17 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       },
       codeAutoRetrievalTimeout: (verificationId) {
-        // Se nenhum código/manual completion chegar, encerra o fluxo em vez
-        // de deixar a tela presa no indicador de carregamento.
-        if (!completer.isCompleted) {
-          completer.completeError(
-            FirebaseAuthException(
-              code: 'sms-timeout',
-              message: 'O tempo de verificação expirou. Solicite um novo código.',
-            ),
-          );
+        // O timeout de leitura automática não invalida o SMS digitado manualmente.
+        // Só encerra o fluxo se o Firebase nem sequer tiver enviado o callback codeSent.
+        if (!codeSentReceived && !completer.isCompleted) {
+          completer.completeError(FirebaseAuthException(
+            code: 'sms-timeout',
+            message: 'Não foi possível iniciar a verificação por SMS. Tente novamente.',
+          ));
         }
       },
     );
-    return completer.future.timeout(
-      const Duration(seconds: 75),
-      onTimeout: () => throw FirebaseAuthException(
-        code: 'sms-timeout',
-        message: 'A verificação demorou demais. Tente novamente.',
-      ),
-    );
+    return completer.future;
   }
 
   @override

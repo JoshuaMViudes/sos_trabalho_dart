@@ -15,6 +15,7 @@ import 'screens/home_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/applications_screen.dart';
 import 'screens/chat_list_screen.dart';
+import 'screens/chatbot_screen.dart';
 import 'screens/profile_screen.dart';
 
 Future<void> main() async {
@@ -22,13 +23,7 @@ Future<void> main() async {
 
   debugPrint('SOS: main iniciou');
 
-  final firebaseOptions = DefaultFirebaseOptions.currentPlatform;
-
-  debugPrint('FIREBASE PROJECT: ${firebaseOptions.projectId}');
-  debugPrint('FIREBASE APP: ${firebaseOptions.appId}');
-  debugPrint('FIREBASE API KEY LENGTH: ${firebaseOptions.apiKey.length}');
-
-  await Firebase.initializeApp(options: firebaseOptions);
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   debugPrint('SOS: Firebase inicializado');
 
@@ -155,6 +150,7 @@ class _MainScaffoldState extends State<MainScaffold> {
     SearchScreen(),
     ApplicationsScreen(),
     ChatListScreen(),
+    ChatbotScreen(),
     ProfileScreen(),
   ];
 
@@ -194,6 +190,11 @@ class _MainScaffoldState extends State<MainScaffold> {
                   label: Text('Mensagens'),
                 ),
                 NavigationRailDestination(
+                  icon: Icon(Icons.smart_toy_outlined),
+                  selectedIcon: Icon(Icons.smart_toy),
+                  label: Text('Assistente'),
+                ),
+                NavigationRailDestination(
                   icon: Icon(Icons.person_outline),
                   selectedIcon: Icon(Icons.person),
                   label: Text('Perfil'),
@@ -204,12 +205,22 @@ class _MainScaffoldState extends State<MainScaffold> {
           Expanded(child: _pages[_index]),
         ],
       ),
+      floatingActionButton: isDesktop
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'sos-assistant-global',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ChatbotScreen()),
+              ),
+              icon: const Icon(Icons.smart_toy_outlined),
+              label: const Text('Assistente'),
+            ),
       bottomNavigationBar: isDesktop
           ? null
           : NavigationBar(
-              selectedIndex: _index,
+              selectedIndex: _index == 5 ? 4 : _index,
               onDestinationSelected: (i) {
-                setState(() => _index = i);
+                setState(() => _index = i == 4 ? 5 : i);
               },
               destinations: const [
                 NavigationDestination(
