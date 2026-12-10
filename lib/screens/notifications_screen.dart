@@ -28,26 +28,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _load() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _loading = true;
         _error = null;
       });
+    }
     try {
       final data = await _api.getList('notificacoes');
-      if (mounted)
+      if (mounted) {
         setState(() {
           _items = data;
           _loading = false;
         });
+      }
     } on DioException catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _error = e.response?.data is Map
               ? e.response!.data['message']?.toString()
               : 'Não foi possível carregar as notificações.';
         });
+      }
     }
   }
 
@@ -69,7 +72,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final targetId = int.tryParse('${destination['id']}') ?? 0;
       switch ('${destination['tela']}') {
         case 'candidatos':
-          if (targetId > 0)
+          if (targetId > 0) {
             await Navigator.push(
               context,
               MaterialPageRoute(
@@ -79,9 +82,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
               ),
             );
+          }
           break;
         case 'chat':
-          if (targetId > 0)
+          if (targetId > 0) {
             await Navigator.push(
               context,
               MaterialPageRoute(
@@ -89,15 +93,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ChatDetailScreen(userId: targetId, name: 'Conversa'),
               ),
             );
+          }
           break;
         case 'perfil_publico':
-          if (targetId > 0)
+          if (targetId > 0) {
             await Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => PublicProfileScreen(user: {'id': targetId}),
               ),
             );
+          }
           break;
         case 'candidaturas':
           await Navigator.push(
@@ -178,10 +184,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   void _show(String message) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   String _dateLabel(dynamic raw) {
@@ -208,8 +215,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   IconData _icon(Map<String, dynamic> n) {
     final type = '${n['tipo'] ?? ''}';
     if (type.contains('mensagem')) return Icons.chat_bubble_outline;
-    if (type.contains('candidatura'))
+    if (type.contains('candidatura')) {
       return Icons.assignment_turned_in_outlined;
+    }
     if (type.contains('avaliacao')) return Icons.star_outline_rounded;
     return Icons.notifications_active_outlined;
   }

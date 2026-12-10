@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
@@ -352,7 +353,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
 
       await _session.clear();
-      try { await FirebaseAuth.instance.signOut(); } catch (_) {}
+      if (Firebase.apps.isNotEmpty) {
+        try {
+          await FirebaseAuth.instance.signOut();
+        } catch (_) {}
+      }
 
       if (!mounted) return;
 

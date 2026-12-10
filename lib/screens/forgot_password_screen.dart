@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
+import 'reset_password_screen.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -35,12 +36,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (mounted) setState(() => _sent = true);
     } on DioException catch (e) {
       final data = e.response?.data;
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = data is Map
               ? '${data['message'] ?? 'Não foi possível solicitar a recuperação.'}'
               : 'Falha de conexão com o servidor.',
         );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -105,9 +107,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ],
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Voltar ao login'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ResetPasswordScreen(),
+                  ),
+                ),
+                child: Text(
+                  _sent
+                      ? 'Já recebi o link: criar nova senha'
+                      : 'Já tenho um link de recuperação',
+                ),
               ),
+              if (!_sent)
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Voltar ao login'),
+                ),
             ],
           ),
         ),

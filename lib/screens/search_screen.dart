@@ -49,11 +49,12 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _load() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _loading = true;
         _error = null;
       });
+    }
     try {
       final data = await _api.getList(
         'vagas',
@@ -64,25 +65,28 @@ class _SearchScreenState extends State<SearchScreen> {
             'categoria': _category!,
         },
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           _jobs = data.map(Job.fromJson).toList();
           _loading = false;
         });
+      }
     } on DioException catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _error = e.response?.data is Map
               ? e.response!.data['message']?.toString()
               : 'Não foi possível conectar ao servidor.';
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _error = 'Ocorreu um erro ao buscar vagas.';
         });
+      }
     }
   }
 
@@ -143,7 +147,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      value: _city,
+                      initialValue: _city,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Cidade',
@@ -175,7 +179,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      value: _category,
+                      initialValue: _category,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Categoria',
@@ -236,7 +240,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                     itemCount: _jobs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 11),
+                    separatorBuilder: (_, _) => const SizedBox(height: 11),
                     itemBuilder: (context, i) => _jobCard(_jobs[i]),
                   ),
                 ),

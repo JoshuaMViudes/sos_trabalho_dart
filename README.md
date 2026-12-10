@@ -1,16 +1,55 @@
-# sos_trabalho
+# SOS Trabalho — aplicativo Flutter
 
-A new Flutter project.
+Aplicativo móvel integrado ao backend Laravel do SOS Trabalho. O Laravel é a fonte única dos dados: contas, vagas, candidaturas, mensagens, favoritos, notificações e avaliações usam a API e o banco do site.
 
-## Getting Started
+## Rodar para desenvolvimento
 
-This project is a starting point for a Flutter application.
+```powershell
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1/
+```
 
-A few resources to get you started if this is your first Flutter project:
+O endereço `10.0.2.2` funciona apenas no emulador Android para acessar o computador. Em um celular físico, use o IP local do computador e mantenha o celular e o computador na mesma rede:
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```powershell
+flutter run --dart-define=API_BASE_URL=http://192.168.18.167:8000/api/v1/
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+O endereço atual desta máquina é `192.168.18.167`; ele pode mudar conforme a rede. Substitua-o pelo endereço LAN atual do computador. O firewall precisa permitir a porta usada pelo Laravel.
+
+## Builds
+
+Para apresentação em um celular na mesma rede durante o desenvolvimento:
+
+```powershell
+flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.18.167:8000/api/v1/
+```
+
+Para distribuição, use domínio real com HTTPS e chave de assinatura de produção:
+
+```powershell
+flutter build appbundle --release --dart-define=API_BASE_URL=https://SEU-DOMINIO/api/v1/
+```
+
+O APK release gerado pela configuração padrão é assinado com chave de debug e serve apenas para validação local; não publique esse arquivo em loja. HTTP sem criptografia só está permitido na configuração Android de debug.
+
+## Autenticação e sessão
+
+- O login por e-mail/senha usa diretamente a API Laravel.
+- Google e SMS usam Firebase para verificar a identidade; o token Firebase é trocado por um token de API Laravel.
+- Tokens da API ficam no armazenamento seguro do dispositivo. Sessões legadas são migradas automaticamente sem desconectar quem já usa o app.
+- A recuperação usa o mesmo broker do Laravel e pode ser concluída no app colando o link recebido ou no site.
+- Android é a plataforma Firebase configurada no repositório. Outras plataformas iniciam com login Laravel; configure o Firebase delas antes de habilitar login Google/SMS.
+
+## Verificações
+
+```powershell
+dart format --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1/
+```
+
+## Configuração Firebase
+
+Confirme que `android/app/google-services.json` e `lib/firebase_options.dart` pertencem ao mesmo projeto Firebase e que o pacote Android é `br.com.sostrabalho.app`. Ative Google e telefone no Firebase Authentication e configure SHA-1/SHA-256 para builds Android assinados.

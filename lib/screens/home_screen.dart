@@ -30,11 +30,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _loading = true;
         _error = null;
       });
+    }
     try {
       final results = await Future.wait([
         _api.getList('vagas'),
@@ -57,11 +58,12 @@ class _HomeScreenState extends State<HomeScreen> {
             : 'Não foi possível conectar ao servidor.';
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _error = 'Não foi possível carregar as oportunidades.';
         });
+      }
     }
   }
 

@@ -55,8 +55,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      if (!_eligibleJobs.any((j) => int.tryParse('${j['id']}') == _selectedJob))
+      if (!_eligibleJobs.any(
+        (j) => int.tryParse('${j['id']}') == _selectedJob,
+      )) {
         _selectedJob = null;
+      }
       _profile['_pode_conversar'] = data['pode_conversar'] == true;
     } on DioException catch (e) {
       _error = e.response?.data is Map
@@ -94,10 +97,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       final message = data is Map
           ? '${data['message'] ?? 'Não foi possível enviar a avaliação.'}'
           : 'Falha de conexão.';
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(message)));
+      }
     } finally {
       if (mounted) setState(() => _sendingReview = false);
     }
@@ -126,7 +130,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       await _api.delete('avaliacoes/$id');
       await _load();
     } on DioException catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -136,6 +140,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             ),
           ),
         );
+      }
     }
   }
 
@@ -202,7 +207,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         ).showSnackBar(const SnackBar(content: Text('Usuário bloqueado.')));
         Navigator.pop(context);
       } on DioException catch (e) {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
@@ -212,6 +217,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ),
             ),
           );
+        }
       }
       return;
     }
@@ -247,12 +253,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     if (motivo == null || !mounted) return;
     try {
       await _api.post('denuncias', data: {'usuario_id': id, 'motivo': motivo});
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Denúncia enviada para análise.')),
         );
+      }
     } on DioException catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -262,6 +269,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             ),
           ),
         );
+      }
     }
   }
 
@@ -559,7 +567,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
                     child: Text(
                       'Para proteger a comunidade contra avaliações falsas, só é possível avaliar quando existe uma candidatura aprovada vinculada a uma vaga entre os dois usuários.',
-                      style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.4),
+                      style: TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                   if (_reviews.isEmpty)
@@ -660,7 +672,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             DropdownButtonFormField<int>(
-                              value:
+                              initialValue:
                                   _selectedJob ??
                                   int.tryParse('${_eligibleJobs.first['id']}'),
                               isExpanded: true,

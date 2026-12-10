@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
@@ -26,7 +27,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   bool _obscure = true;
   bool _adminMode = false;
-  final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
+  FirebaseAuth? get _firebaseAuth =>
+      Firebase.apps.isEmpty ? null : FirebaseAuth.instance;
 
   @override
   void dispose() {
@@ -113,7 +115,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-
   Future<Map<String, String>?> _collectPhoneProfile() async {
     final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController();
@@ -125,33 +126,57 @@ class _LoginScreenState extends State<LoginScreen> {
         title: const Text('Finalize seu cadastro'),
         content: Form(
           key: formKey,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Não encontramos uma conta vinculada a este telefone. Informe seus dados para criar sua conta SOS Trabalho.'),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: nameController,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nome completo'),
-              validator: (value) => value == null || value.trim().isEmpty ? 'Informe seu nome.' : null,
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: emailController,
-              maxLength: 60,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'E-mail de contato'),
-              validator: (value) => value == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim()) ? 'Informe um e-mail válido.' : null,
-            ),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Não encontramos uma conta vinculada a este telefone. Informe seus dados para criar sua conta SOS Trabalho.',
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: nameController,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Nome completo'),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Informe seu nome.'
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: emailController,
+                maxLength: 60,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'E-mail de contato',
+                ),
+                validator: (value) =>
+                    value == null ||
+                        !RegExp(
+                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                        ).hasMatch(value.trim())
+                    ? 'Informe um e-mail válido.'
+                    : null,
+              ),
+            ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
-          FilledButton(onPressed: () {
-            if (formKey.currentState!.validate()) {
-              Navigator.pop(dialogContext, {'name': nameController.text.trim(), 'email': emailController.text.trim()});
-            }
-          }, child: const Text('Criar conta')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, {
+                  'name': nameController.text.trim(),
+                  'email': emailController.text.trim(),
+                });
+              }
+            },
+            child: const Text('Criar conta'),
+          ),
         ],
       ),
     );
@@ -162,45 +187,87 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _finishFirebaseLogin(User firebaseUser, String provider) async {
     final idToken = await firebaseUser.getIdToken(true);
-    if (idToken == null || idToken.isEmpty) throw Exception('O Firebase não forneceu um token de acesso.');
+    if (idToken == null || idToken.isEmpty) {
+      throw Exception('O Firebase não forneceu um token de acesso.');
+    }
     Map<String, dynamic> data;
     try {
       data = await _api.firebaseExchange(idToken: idToken, provider: provider);
     } on DioException catch (error) {
       final responseData = error.response?.data;
-      if (provider != 'phone' || error.response?.statusCode != 409 || responseData is! Map || responseData['requires_profile'] != true) rethrow;
+      if (provider != 'phone' ||
+          error.response?.statusCode != 409 ||
+          responseData is! Map ||
+          responseData['requires_profile'] != true) {
+        rethrow;
+      }
       final profile = await _collectPhoneProfile();
       if (profile == null) {
-        await _firebaseAuth.signOut();
-        throw Exception('Cadastro cancelado. Nenhuma conta SOS Trabalho foi criada.');
+        await _firebaseAuth?.signOut();
+        throw Exception(
+          'Cadastro cancelado. Nenhuma conta SOS Trabalho foi criada.',
+        );
       }
-      data = await _api.firebaseExchange(idToken: idToken, provider: provider, profile: profile);
+      data = await _api.firebaseExchange(
+        idToken: idToken,
+        provider: provider,
+        profile: profile,
+      );
     }
     final token = data['token'];
     final user = data['user'];
-    if (token is! String || user is! Map) throw Exception('Resposta inválida do servidor Laravel.');
+    if (token is! String || user is! Map) {
+      throw Exception('Resposta inválida do servidor Laravel.');
+    }
     await _session.save(token: token, user: Map<String, dynamic>.from(user));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bem-vindo, ${user['name'] ?? 'usuário'}!')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Bem-vindo, ${user['name'] ?? 'usuário'}!')),
+    );
     Navigator.pushReplacementNamed(context, '/main');
   }
 
   Future<void> _loginGoogle() async {
     if (_loading || _adminMode) return;
+    final auth = _firebaseAuth;
+    if (auth == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Login Google não está configurado nesta plataforma.'),
+        ),
+      );
+      return;
+    }
     setState(() => _loading = true);
     try {
-      final credential = await _firebaseAuth.signInWithProvider(GoogleAuthProvider());
+      final credential = await auth.signInWithProvider(GoogleAuthProvider());
       final user = credential.user;
       if (user == null) throw Exception('O Google não retornou um usuário.');
       await _finishFirebaseLogin(user, 'google');
     } on FirebaseAuthException catch (e) {
-      try { await _firebaseAuth.signOut(); } catch (_) {}
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Falha no login com Google.')));
+      try {
+        await auth.signOut();
+      } catch (_) {}
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message ?? 'Falha no login com Google.')),
+        );
+      }
     } on DioException catch (e) {
-      try { await _firebaseAuth.signOut(); } catch (_) {}
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorMessage(e))));
+      try {
+        await auth.signOut();
+      } catch (_) {}
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorMessage(e))));
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -208,38 +275,94 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _loginPhone() async {
     if (_loading || _adminMode) return;
+    final auth = _firebaseAuth;
+    if (auth == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Login por telefone não está configurado nesta plataforma.',
+          ),
+        ),
+      );
+      return;
+    }
     final phoneController = TextEditingController(text: '+55');
-    final phone = await showDialog<String>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Entrar por SMS'),
-      content: TextField(controller: phoneController, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefone com DDD', hintText: '+5511999999999')),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, phoneController.text.trim()), child: const Text('Enviar código'))],
-    ));
+    final phone = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Entrar por SMS'),
+        content: TextField(
+          controller: phoneController,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'Telefone com DDD',
+            hintText: '+5511999999999',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(context, phoneController.text.trim()),
+            child: const Text('Enviar código'),
+          ),
+        ],
+      ),
+    );
     phoneController.dispose();
-    if (phone == null || phone.replaceAll(RegExp(r'\D'), '').length < 12) return;
+    if (phone == null || phone.replaceAll(RegExp(r'\D'), '').length < 12) {
+      return;
+    }
 
     setState(() => _loading = true);
     try {
-      final credential = await _requestPhoneCredential(phone);
-      final result = await _firebaseAuth.signInWithCredential(credential);
-      if (result.user == null) throw Exception('Não foi possível confirmar o telefone.');
+      final credential = await _requestPhoneCredential(phone, auth);
+      final result = await auth.signInWithCredential(credential);
+      if (result.user == null) {
+        throw Exception('Não foi possível confirmar o telefone.');
+      }
       await _finishFirebaseLogin(result.user!, 'phone');
     } on FirebaseAuthException catch (e) {
-      try { await _firebaseAuth.signOut(); } catch (_) {}
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Falha na autenticação por SMS.')));
+      try {
+        await auth.signOut();
+      } catch (_) {}
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message ?? 'Falha na autenticação por SMS.'),
+          ),
+        );
+      }
     } on DioException catch (e) {
-      try { await _firebaseAuth.signOut(); } catch (_) {}
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorMessage(e))));
+      try {
+        await auth.signOut();
+      } catch (_) {}
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_errorMessage(e))));
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<PhoneAuthCredential> _requestPhoneCredential(String phone) async {
+  Future<PhoneAuthCredential> _requestPhoneCredential(
+    String phone,
+    FirebaseAuth auth,
+  ) async {
     final completer = Completer<PhoneAuthCredential>();
     var codeSentReceived = false;
-    await _firebaseAuth.verifyPhoneNumber(
+    await auth.verifyPhoneNumber(
       phoneNumber: phone,
       timeout: const Duration(seconds: 60),
       verificationCompleted: (credential) {
@@ -261,30 +384,51 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: controller,
               keyboardType: TextInputType.number,
               maxLength: 6,
-              decoration: const InputDecoration(labelText: 'Código recebido por SMS'),
+              decoration: const InputDecoration(
+                labelText: 'Código recebido por SMS',
+              ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-              FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Confirmar')),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, controller.text.trim()),
+                child: const Text('Confirmar'),
+              ),
             ],
           ),
         );
         controller.dispose();
         if (completer.isCompleted) return;
         if (code == null || code.length != 6) {
-          completer.completeError(FirebaseAuthException(code: 'sms-code-cancelled', message: 'Verificação por SMS cancelada.'));
+          completer.completeError(
+            FirebaseAuthException(
+              code: 'sms-code-cancelled',
+              message: 'Verificação por SMS cancelada.',
+            ),
+          );
         } else {
-          completer.complete(PhoneAuthProvider.credential(verificationId: verificationId, smsCode: code));
+          completer.complete(
+            PhoneAuthProvider.credential(
+              verificationId: verificationId,
+              smsCode: code,
+            ),
+          );
         }
       },
       codeAutoRetrievalTimeout: (verificationId) {
         // O timeout de leitura automática não invalida o SMS digitado manualmente.
         // Só encerra o fluxo se o Firebase nem sequer tiver enviado o callback codeSent.
         if (!codeSentReceived && !completer.isCompleted) {
-          completer.completeError(FirebaseAuthException(
-            code: 'sms-timeout',
-            message: 'Não foi possível iniciar a verificação por SMS. Tente novamente.',
-          ));
+          completer.completeError(
+            FirebaseAuthException(
+              code: 'sms-timeout',
+              message:
+                  'Não foi possível iniciar a verificação por SMS. Tente novamente.',
+            ),
+          );
         }
       },
     );

@@ -61,7 +61,7 @@ class _InstitutionalPagesScreenState extends State<InstitutionalPagesScreen> {
         : ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: _pages.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, i) {
               final page = _pages[i];
               return Card(
@@ -115,8 +115,9 @@ class _InstitutionalPageDetailScreenState
   Future<void> _load() async {
     try {
       final result = await _api.get('paginas/${widget.slug}');
-      if (result['pagina'] is Map)
+      if (result['pagina'] is Map) {
         _page = Map<String, dynamic>.from(result['pagina']);
+      }
     } on DioException catch (e) {
       _error = e.response?.data is Map
           ? e.response!.data['message']?.toString()
@@ -166,7 +167,7 @@ class _InstitutionalPageDetailScreenState
                     ),
                   if (section['itens'] is List)
                     ...(section['itens'] as List).map((item) {
-                      if (item is Map)
+                      if (item is Map) {
                         return Card(
                           color: Colors.white,
                           child: ListTile(
@@ -179,6 +180,7 @@ class _InstitutionalPageDetailScreenState
                             subtitle: Text('${item['r'] ?? ''}'),
                           ),
                         );
+                      }
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 9),
                         child: Row(

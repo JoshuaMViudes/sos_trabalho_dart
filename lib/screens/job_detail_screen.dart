@@ -170,10 +170,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   }
 
   void _message(String value) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(value)));
+    }
   }
 
   Widget _infoTile(IconData icon, String label, String value) => Expanded(

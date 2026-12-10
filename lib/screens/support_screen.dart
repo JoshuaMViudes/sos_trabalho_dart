@@ -97,16 +97,45 @@ class SupportScreen extends StatelessWidget {
             color: Colors.white,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Row(children: [Icon(Icons.smart_toy_outlined, color: AppColors.primary), SizedBox(width: 10),
-                  Expanded(child: Text('Assistente virtual', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.navy)))]),
-                const SizedBox(height: 8),
-                const Text('Converse com nosso assistente para tirar dúvidas rapidamente.', style: TextStyle(color: AppColors.muted)),
-                const SizedBox(height: 12),
-                SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatbotScreen())),
-                  icon: const Icon(Icons.chat_bubble_outline), label: const Text('Conversar agora'))),
-              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.smart_toy_outlined, color: AppColors.primary),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Assistente virtual',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Converse com nosso assistente para tirar dúvidas rapidamente.',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ChatbotScreen(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: const Text('Conversar agora'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 

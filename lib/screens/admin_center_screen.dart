@@ -41,10 +41,12 @@ class _AdminCenterScreenState extends State<AdminCenterScreen> {
 
   String _message(DioException e) {
     final data = e.response?.data;
-    if (data is Map && data['message'] != null)
+    if (data is Map && data['message'] != null) {
       return data['message'].toString();
-    if (e.response?.statusCode == 403)
+    }
+    if (e.response?.statusCode == 403) {
       return 'Sua conta não tem permissão administrativa.';
+    }
     return e.response == null
         ? 'Não foi possível conectar ao servidor.'
         : 'Falha ao carregar a administração.';
@@ -252,13 +254,14 @@ class _AdminListPageState extends State<_AdminListPage> {
             : {'q': _search.text.trim()},
       );
       final raw = response['data'];
-      if (raw is List)
+      if (raw is List) {
         _items = raw
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
-      else
+      } else {
         _items = [];
+      }
     } on DioException catch (e) {
       _toast(_error(e));
     } finally {
@@ -268,18 +271,20 @@ class _AdminListPageState extends State<_AdminListPage> {
 
   String _error(DioException e) {
     final data = e.response?.data;
-    if (data is Map && data['message'] != null)
+    if (data is Map && data['message'] != null) {
       return data['message'].toString();
+    }
     return e.response == null
         ? 'Falha de conexão com o servidor.'
         : 'Não foi possível concluir a operação.';
   }
 
   void _toast(String message) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   Future<bool> _confirm(
@@ -331,8 +336,9 @@ class _AdminListPageState extends State<_AdminListPage> {
           ? 'A conta de $name voltará a acessar o SOS Trabalho.'
           : 'A conta de $name perderá o acesso e os tokens ativos serão revogados.',
       action: suspended ? 'Reativar' : 'Suspender',
-    ))
+    )) {
       return;
+    }
     await _run(() async {
       final r = await _api.patch('admin/usuarios/${item['id']}/suspensao');
       _toast(r['message']?.toString() ?? 'Status atualizado.');
@@ -344,8 +350,9 @@ class _AdminListPageState extends State<_AdminListPage> {
       'Remover vaga?',
       'A vaga “${item['titulo'] ?? ''}” será removida. Essa ação não pode ser desfeita.',
       action: 'Remover vaga',
-    ))
+    )) {
       return;
+    }
     await _run(() async {
       final r = await _api.delete('admin/vagas/${item['id']}');
       _toast(r['message']?.toString() ?? 'Vaga removida.');
@@ -367,8 +374,9 @@ class _AdminListPageState extends State<_AdminListPage> {
       'Revogar administrador?',
       'A conta de ${item['name']} perderá as permissões administrativas e as sessões serão encerradas.',
       action: 'Revogar acesso',
-    ))
+    )) {
       return;
+    }
     await _run(() async {
       final r = await _api.delete('admin/administradores/${item['id']}');
       _toast(r['message']?.toString() ?? 'Permissão removida.');
@@ -416,7 +424,7 @@ class _AdminListPageState extends State<_AdminListPage> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: role,
+                      initialValue: role,
                       decoration: const InputDecoration(labelText: 'Permissão'),
                       items: const [
                         DropdownMenuItem(
@@ -554,8 +562,7 @@ class _AdminListPageState extends State<_AdminListPage> {
                       : ListView.separated(
                           padding: const EdgeInsets.all(12),
                           itemCount: _items.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 8),
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
                           itemBuilder: (context, index) =>
                               _buildItem(_items[index]),
                         ),
@@ -630,7 +637,7 @@ class _AdminListPageState extends State<_AdminListPage> {
                   Text('${item['descricao']}'),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: status,
+                  initialValue: status,
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: const [
                     DropdownMenuItem(

@@ -17,27 +17,56 @@ class CustomMaskFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    if (newValue.text.isEmpty) return newValue;
-    if (newValue.text.length < oldValue.text.length) return newValue;
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final maxDigits = filter.allMatches(mask).length;
+    final formatted = StringBuffer();
+    var digitIndex = 0;
 
-    final digitsOnly = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final chars = digitsOnly.split('');
-    var result = '';
-    var charIndex = 0;
-
-    for (var i = 0; i < mask.length; i++) {
-      if (charIndex >= chars.length) break;
-      if (mask[i] == filter) {
-        result += chars[charIndex];
-        charIndex++;
+    for (final character in mask.split('')) {
+      if (character == filter) {
+        if (digitIndex >= digits.length || digitIndex >= maxDigits) break;
+        formatted.write(digits[digitIndex++]);
       } else {
-        result += mask[i];
+        if (digitIndex >= digits.length || digitIndex >= maxDigits) break;
+        formatted.write(character);
       }
+    }
+
+    final result = formatted.toString();
+    final selection = newValue.selection;
+    final baseOffset = selection.baseOffset < 0
+        ? newValue.text.length
+        : selection.baseOffset.clamp(0, newValue.text.length);
+    final extentOffset = selection.extentOffset < 0
+        ? baseOffset
+        : selection.extentOffset.clamp(0, newValue.text.length);
+
+    int formattedOffset(int sourceOffset) {
+      final digitsBeforeCursor = newValue.text
+          .substring(0, sourceOffset)
+          .replaceAll(RegExp(r'\D'), '')
+          .length
+          .clamp(0, digitIndex)
+          .toInt();
+      if (digitsBeforeCursor == 0) return 0;
+
+      var seenDigits = 0;
+      for (var i = 0; i < result.length; i++) {
+        if (mask[i] == filter) seenDigits++;
+        if (seenDigits == digitsBeforeCursor) return i + 1;
+      }
+      return result.length;
     }
 
     return TextEditingValue(
       text: result,
-      selection: TextSelection.collapsed(offset: result.length),
+      selection: TextSelection(
+        baseOffset: formattedOffset(baseOffset),
+        extentOffset: formattedOffset(extentOffset),
+        affinity: selection.affinity,
+        isDirectional: selection.isDirectional,
+      ),
+      composing: TextRange.empty,
     );
   }
 }
@@ -91,7 +120,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   String? _valPass(String? v) {
     if (v == null || v.isEmpty) return 'Senha é obrigatória';
-    if (v.length < 6) return 'Mínimo de 6 caracteres';
+    if (v.length < 8) return 'Mínimo de 8 caracteres';
     return null;
   }
 
@@ -270,10 +299,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 TextFormField(
                   controller: _docCtrl,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    isTrabalhador ? _cpfMask : _cnpjMask,
-                  ],
+                  inputFormatters: [isTrabalhador ? _cpfMask : _cnpjMask],
                   validator: isTrabalhador ? _valCPF : _valCNPJ,
                   decoration: InputDecoration(
                     hintText: isTrabalhador
@@ -312,10 +338,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 TextFormField(
                   controller: _phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    _phoneMask,
-                  ],
+                  inputFormatters: [_phoneMask],
                   validator: _valPhone,
                   decoration: InputDecoration(
                     hintText: 'Telefone / WhatsApp',
@@ -336,7 +359,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   obscureText: _obscurePassword,
                   validator: _valPass,
                   decoration: InputDecoration(
-                    hintText: 'Criar Senha (mín. 6 caracteres)',
+                    hintText: 'Criar senha (mín. 8 caracteres)',
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       icon: Icon(

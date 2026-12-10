@@ -15,7 +15,7 @@ class Validators {
 
   static String? password(String? value) {
     if (value == null || value.isEmpty) return 'Senha é obrigatória';
-    if (value.length < 6) return 'Mínimo de 6 caracteres';
+    if (value.length < 8) return 'Mínimo de 8 caracteres';
     return null;
   }
 

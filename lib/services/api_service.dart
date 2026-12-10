@@ -106,10 +106,10 @@ class ApiService {
     required String message,
     required String sessionId,
   }) async {
-    final response = await dio.post('chatbot/message', data: {
-      'message': message,
-      'session_id': sessionId,
-    });
+    final response = await dio.post(
+      'chatbot/message',
+      data: {'message': message, 'session_id': sessionId},
+    );
     return Map<String, dynamic>.from(response.data as Map);
   }
 
@@ -127,6 +127,21 @@ class ApiService {
     final response = await dio.post('auth/firebase/exchange', data: payload);
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) => post(
+    'auth/reset-password',
+    data: {
+      'email': email.trim(),
+      'token': token.trim(),
+      'password': password,
+      'password_confirmation': passwordConfirmation,
+    },
+  );
 
   Future<Map<String, dynamic>> me() async {
     final response = await dio.get('me');

@@ -23,9 +23,17 @@ Future<void> main() async {
 
   debugPrint('SOS: main iniciou');
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  debugPrint('SOS: Firebase inicializado');
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    debugPrint('SOS: Firebase inicializado');
+  } on UnsupportedError catch (error) {
+    // Plataformas ainda sem credenciais continuam podendo usar login Laravel.
+    debugPrint(
+      'SOS: autenticação Firebase indisponível nesta plataforma: $error',
+    );
+  }
 
   runApp(const SosTrabalhoApp());
 
@@ -209,9 +217,9 @@ class _MainScaffoldState extends State<MainScaffold> {
           ? null
           : FloatingActionButton.extended(
               heroTag: 'sos-assistant-global',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ChatbotScreen()),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const ChatbotScreen())),
               icon: const Icon(Icons.smart_toy_outlined),
               label: const Text('Assistente'),
             ),

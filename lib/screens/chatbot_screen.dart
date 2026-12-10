@@ -30,10 +30,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   bool _sending = false;
   bool _loadingHistory = true;
 
-  String _makeId() => List.generate(
-        32,
-        (_) => _random.nextInt(16).toRadixString(16),
-      ).join();
+  String _makeId() =>
+      List.generate(32, (_) => _random.nextInt(16).toRadixString(16)).join();
 
   Map<String, dynamic>? get _currentConversation {
     for (final conversation in _conversations) {
@@ -45,7 +43,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   List<Map<String, dynamic>> get _messages {
     final raw = _currentConversation?['messages'];
     if (raw is! List) return [];
-    return raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
   }
 
   @override
@@ -66,7 +67,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         if (decoded is List) {
           for (final item in decoded.whereType<Map>()) {
             final conversation = Map<String, dynamic>.from(item);
-            if (conversation['id'] is String && conversation['messages'] is List) {
+            if (conversation['id'] is String &&
+                conversation['messages'] is List) {
               _conversations.add(conversation);
             }
           }
@@ -80,8 +82,11 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     if (_conversations.isEmpty) {
       _createConversation(notify: false);
     } else {
-      _conversations.sort((a, b) =>
-          (b['updatedAt'] as int? ?? 0).compareTo(a['updatedAt'] as int? ?? 0));
+      _conversations.sort(
+        (a, b) => (b['updatedAt'] as int? ?? 0).compareTo(
+          a['updatedAt'] as int? ?? 0,
+        ),
+      );
       _currentId = _conversations.first['id'] as String;
     }
 
@@ -92,8 +97,11 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   Future<void> _saveHistory() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _conversations.sort((a, b) =>
-          (b['updatedAt'] as int? ?? 0).compareTo(a['updatedAt'] as int? ?? 0));
+      _conversations.sort(
+        (a, b) => (b['updatedAt'] as int? ?? 0).compareTo(
+          a['updatedAt'] as int? ?? 0,
+        ),
+      );
       // Mantém as 30 conversas mais recentes neste aparelho.
       if (_conversations.length > 30) {
         _conversations.removeRange(30, _conversations.length);
@@ -151,7 +159,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     final messages = conversation['messages'] as List;
     messages.add({'text': text, 'user': true});
     if (conversation['title'] == 'Nova conversa') {
-      conversation['title'] = text.length > 34 ? '${text.substring(0, 34)}…' : text;
+      conversation['title'] = text.length > 34
+          ? '${text.substring(0, 34)}…'
+          : text;
     }
     conversation['updatedAt'] = DateTime.now().millisecondsSinceEpoch;
 
@@ -165,12 +175,14 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
         sessionId: conversationId,
       );
       conversation['messages'].add({
-        'text': (result['reply'] ?? 'Não consegui entender. Pode reformular?').toString(),
+        'text': (result['reply'] ?? 'Não consegui entender. Pode reformular?')
+            .toString(),
         'user': false,
       });
     } catch (_) {
       conversation['messages'].add({
-        'text': 'Não consegui conectar ao assistente agora. Confira sua conexão ou fale com ajuda@sostrabalho.com.',
+        'text':
+            'Não consegui conectar ao assistente agora. Confira sua conexão ou fale com ajuda@sostrabalho.com.',
         'user': false,
       });
     } finally {
@@ -206,8 +218,14 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               child: Row(
                 children: [
                   const Expanded(
-                    child: Text('Histórico de conversas',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                    child: Text(
+                      'Histórico de conversas',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
+                    ),
                   ),
                   IconButton(
                     tooltip: 'Nova conversa',
@@ -229,11 +247,16 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       itemBuilder: (context, index) {
                         final item = _conversations[index];
                         final id = item['id'] as String;
-                        final title = (item['title'] ?? 'Nova conversa').toString();
+                        final title = (item['title'] ?? 'Nova conversa')
+                            .toString();
                         return ListTile(
                           selected: id == _currentId,
                           leading: const Icon(Icons.chat_bubble_outline),
-                          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          title: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           onTap: () => _selectConversation(id),
                           trailing: IconButton(
                             tooltip: 'Excluir conversa',
@@ -246,8 +269,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             ),
             const Padding(
               padding: EdgeInsets.all(14),
-              child: Text('Seu histórico fica salvo somente neste aparelho.',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              child: Text(
+                'Seu histórico fica salvo somente neste aparelho.',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
             ),
           ],
         ),
@@ -289,8 +314,10 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 Icon(Icons.support_agent, color: AppColors.primary),
                 SizedBox(width: 8),
                 Expanded(
-                  child: Text('Tire dúvidas sobre vagas, candidaturas e sua conta.',
-                      style: TextStyle(color: AppColors.navy)),
+                  child: Text(
+                    'Tire dúvidas sobre vagas, candidaturas e sua conta.',
+                    style: TextStyle(color: AppColors.navy),
+                  ),
                 ),
               ],
             ),
@@ -315,19 +342,34 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                       final item = messages[index];
                       final isUser = item['user'] == true;
                       return Align(
-                        alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
                         child: Container(
-                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .8),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * .8,
+                          ),
                           margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 15,
+                            vertical: 11,
+                          ),
                           decoration: BoxDecoration(
                             color: isUser ? AppColors.primary : Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .04), blurRadius: 5)],
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: .04),
+                                blurRadius: 5,
+                              ),
+                            ],
                           ),
                           child: Text(
                             (item['text'] ?? '').toString(),
-                            style: TextStyle(color: isUser ? Colors.white : AppColors.navy, height: 1.4),
+                            style: TextStyle(
+                              color: isUser ? Colors.white : AppColors.navy,
+                              height: 1.4,
+                            ),
                           ),
                         ),
                       );
@@ -352,8 +394,14 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                         hintText: 'Digite sua dúvida...',
                         filled: true,
                         fillColor: const Color(0xFFF4F6FB),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                   ),

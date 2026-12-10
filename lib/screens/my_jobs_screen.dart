@@ -727,7 +727,7 @@ class _JobFormScreenState extends State<JobFormScreen> {
                       ),
                       _field('Cidade', _city, required: true, maxLength: 100),
                       DropdownButtonFormField<String>(
-                        value: _stateName,
+                        initialValue: _stateName,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Estado',
@@ -756,7 +756,7 @@ class _JobFormScreenState extends State<JobFormScreen> {
                         maxLength: 100,
                       ),
                       DropdownButtonFormField<int>(
-                        value: _categoryId,
+                        initialValue: _categoryId,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Categoria',
