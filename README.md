@@ -17,6 +17,15 @@ flutter run --dart-define=API_BASE_URL=http://192.168.18.167:8000/api/v1/
 
 O endereço atual desta máquina é `192.168.18.167`; ele pode mudar conforme a rede. Substitua-o pelo endereço LAN atual do computador. O firewall precisa permitir a porta usada pelo Laravel.
 
+Este projeto é acadêmico e pode ser apresentado totalmente local, sem domínio público. Inicie o Laravel antes de abrir o app:
+
+```powershell
+cd C:\xampp\htdocs\sostrabalho
+php artisan serve --host 0.0.0.0 --port 8000
+```
+
+Use o APK de emulador ou de celular conforme o dispositivo. O APK de celular aponta para o IP local atual do computador e requer que ambos estejam na mesma Wi-Fi.
+
 ## Builds
 
 Para apresentação em um celular na mesma rede durante o desenvolvimento:
@@ -25,13 +34,19 @@ Para apresentação em um celular na mesma rede durante o desenvolvimento:
 flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.18.167:8000/api/v1/
 ```
 
+Para uma apresentação mais fluida, sem o modo de depuração:
+
+```powershell
+flutter build apk --profile --dart-define=API_BASE_URL=http://192.168.18.167:8000/api/v1/
+```
+
 Para distribuição, use domínio real com HTTPS e chave de assinatura de produção:
 
 ```powershell
 flutter build appbundle --release --dart-define=API_BASE_URL=https://SEU-DOMINIO/api/v1/
 ```
 
-O APK release gerado pela configuração padrão é assinado com chave de debug e serve apenas para validação local; não publique esse arquivo em loja. HTTP sem criptografia só está permitido na configuração Android de debug.
+O APK release gerado pela configuração padrão é assinado com chave de debug e serve apenas para validação; não publique esse arquivo em loja. Para o projeto local do curso, HTTP fica habilitado apenas nos manifests de debug/profile. O manifest release exige HTTPS.
 
 ## Autenticação e sessão
 
