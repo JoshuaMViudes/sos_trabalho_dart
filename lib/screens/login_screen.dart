@@ -142,73 +142,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<Map<String, String>?> _collectPhoneProfile() async {
-    final formKey = GlobalKey<FormState>();
-    final nameController = TextEditingController();
-    final emailController = TextEditingController();
-    final profile = await showDialog<Map<String, String>>(
+    return showDialog<Map<String, String>>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Finalize seu cadastro'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Não encontramos uma conta vinculada a este telefone. Informe seus dados para criar sua conta SOS Trabalho.',
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: nameController,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nome completo'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Informe seu nome.'
-                    : null,
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: emailController,
-                maxLength: 60,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'E-mail de contato',
-                ),
-                validator: (value) =>
-                    value == null ||
-                        !RegExp(
-                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                        ).hasMatch(value.trim())
-                    ? 'Informe um e-mail válido.'
-                    : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(dialogContext, {
-                  'name': nameController.text.trim(),
-                  'email': emailController.text.trim(),
-                });
-              }
-            },
-            child: const Text('Criar conta'),
-          ),
-        ],
-      ),
+      builder: (_) => const _PhoneProfileDialog(),
     );
-    nameController.dispose();
-    emailController.dispose();
-    return profile;
   }
 
   Future<void> _finishFirebaseLogin(User firebaseUser, String provider) async {
@@ -234,11 +172,27 @@ class _LoginScreenState extends State<LoginScreen> {
           'Cadastro cancelado. Nenhuma conta SOS Trabalho foi criada.',
         );
       }
-      data = await _api.firebaseExchange(
-        idToken: idToken,
-        provider: provider,
-        profile: profile,
+      if (!mounted) return;
+      debugPrint('SOS Firebase: enviando dados do novo perfil ao Laravel');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Criando sua conta com segurança…'),
+          duration: Duration(seconds: 4),
+        ),
       );
+      try {
+        data = await _api.firebaseExchange(
+          idToken: idToken,
+          provider: provider,
+          profile: profile,
+        );
+        debugPrint('SOS Firebase: cadastro criado no Laravel');
+      } on DioException catch (error) {
+        debugPrint(
+          'SOS Firebase: cadastro recusado pelo Laravel (HTTP ${error.response?.statusCode ?? 'sem resposta'})',
+        );
+        rethrow;
+      }
     }
     final token = data['token'];
     final user = data['user'];
@@ -640,6 +594,86 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+  }
+}
+
+class _PhoneProfileDialog extends StatefulWidget {
+  const _PhoneProfileDialog();
+
+  @override
+  State<_PhoneProfileDialog> createState() => _PhoneProfileDialogState();
+}
+
+class _PhoneProfileDialogState extends State<_PhoneProfileDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: const Text('Finalize seu cadastro'),
+    content: Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Não encontramos uma conta vinculada a este telefone. Informe seus dados para criar sua conta SOS Trabalho.',
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _nameController,
+            maxLength: 255,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Nome completo'),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Informe seu nome.'
+                : null,
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _emailController,
+            maxLength: 60,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(labelText: 'E-mail de contato'),
+            validator: (value) =>
+                value == null ||
+                    !RegExp(
+                      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                    ).hasMatch(value.trim())
+                ? 'Informe um e-mail válido.'
+                : null,
+            onFieldSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(onPressed: _submit, child: const Text('Criar conta')),
+    ],
+  );
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    Navigator.pop(context, {
+      'name': _nameController.text.trim(),
+      'email': _emailController.text.trim(),
+    });
   }
 }
 
